@@ -24,6 +24,7 @@
   const sidebarCounts = useSidebarCountsStore()
   const { t, tm } = useI18n()
 
+  const failureItems = computed(() => ['ban', 'rem', 'kelistrikan', 'pompa_valve', 'suspensi', 'mesin', 'bodi', 'lainnya'].map(v => ({ value: v, title: t(`requests.failure.${v}`) })))
   const isResubmitMode = computed(() => route.path.endsWith('/resubmit'))
   const isEditMode = computed(() => !!route.params.id && !isResubmitMode.value)
   const hasExistingRequest = computed(() => !!route.params.id)
@@ -59,6 +60,7 @@
       priority: 'medium',
       fleet_id: null,
       diagnosis: '',
+      failure_category: null,
       description: '',
       estimated_days: null,
       odometer_km: null,
@@ -236,6 +238,7 @@
           priority: req.priority,
           fleet_id: req.fleet_id ?? req.fleet?.id ?? null,
           diagnosis: req.diagnosis ?? '',
+          failure_category: req.failure_category ?? null,
           description: req.description ?? '',
           estimated_days: req.estimated_days ?? null,
           odometer_km: req.odometer_km ?? null,
@@ -339,6 +342,14 @@
             </v-row>
           </v-card-text>
         </v-card>
+
+        <v-select
+          v-if="perbaikanRequired"
+          v-model="form.failure_category"
+          clearable
+          :items="failureItems"
+          :label="t('requests.failureCategory')"
+        />
 
         <v-textarea
           v-if="perbaikanRequired"

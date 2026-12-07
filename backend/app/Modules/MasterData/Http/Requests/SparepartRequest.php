@@ -32,6 +32,7 @@ class SparepartRequest extends FormRequest
             'warehouse_id' => ['required', 'exists:warehouses,id'],
             'location' => ['nullable', 'string', 'max:100'],
             'stock_qty' => ['sometimes', 'integer', 'min:0'],
+            'stock_note' => ['nullable', 'string', 'max:255'],
             'min_stock' => ['sometimes', 'integer', 'min:0'],
             'max_stock' => ['nullable', 'integer', 'min:0'],
             'safety_stock' => ['nullable', 'integer', 'min:0'],

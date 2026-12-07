@@ -17,6 +17,7 @@ use App\Modules\Maintenance\Services\AttachmentService;
 use App\Modules\Maintenance\Services\WorkOrderCompletionService;
 use App\Modules\Maintenance\Services\WorkOrderItemService;
 use App\Modules\MasterData\Models\Mechanic;
+use App\Modules\MasterData\Services\StockMovementService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -192,7 +193,7 @@ class WorkOrderController extends Controller
             abort(403, 'Anda hanya dapat mengelola Work Order cabang Anda sendiri.');
         }
 
-        $item = $itemService->addItem($workOrder, $itemRequest->validated());
+        $item = $itemService->addItem($workOrder, $itemRequest->validated(), $itemRequest->user()->id);
 
         return (new WorkOrderItemResource($item))->response()->setStatusCode(201);
     }
@@ -213,7 +214,8 @@ class WorkOrderController extends Controller
         RealizeWorkOrderItemsRequest $realizeRequest,
         WorkOrder $workOrder,
         WorkOrderItemService $itemService,
-        AttachmentService $attachmentService
+        AttachmentService $attachmentService,
+        StockMovementService $stockMovements
     ) {
         if (! $realizeRequest->user()->canAccessBranch($this->requestBranchId($workOrder))) {
             abort(403, 'Anda hanya dapat mengelola Work Order cabang Anda sendiri.');
@@ -222,8 +224,10 @@ class WorkOrderController extends Controller
         $items = $realizeRequest->validated('items', []);
         $diagnosis = $realizeRequest->validated('diagnosis');
 
-        DB::transaction(function () use ($realizeRequest, $workOrder, $items, $diagnosis, $itemService, $attachmentService) {
-            $workOrder->items()->delete();
+        DB::transaction(function () use ($realizeRequest, $workOrder, $items, $diagnosis, $itemService, $attachmentService, $stockMovements) {
+            // Item lama (PLAN, atau realisasi sebelumnya yang direvisi) diganti;
+            // stok yang sempat terpotong dikembalikan dulu dan tercatat.
+            $stockMovements->deleteItemsAndRestock($workOrder, $realizeRequest->user()->id);
 
             foreach ($items as $index => $itemData) {
                 // 'photo' bukan kolom work_order_items — lepas dulu sebelum
@@ -232,7 +236,7 @@ class WorkOrderController extends Controller
                 // sparepart bekas, wajib untuk item ber-sparepart_id — lihat
                 // RealizeWorkOrderItemsRequest::withValidator()).
                 unset($itemData['photo']);
-                $item = $itemService->addItem($workOrder, $itemData);
+                $item = $itemService->addItem($workOrder, $itemData, $realizeRequest->user()->id);
 
                 if ($realizeRequest->hasFile("items.{$index}.photo")) {
                     $attachmentService->store(

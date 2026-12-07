@@ -15,6 +15,9 @@ class NotificationResource extends JsonResource
             'message' => $this->message,
             'is_read' => $this->is_read,
             'created_at' => $this->created_at,
+            'resolved_at' => $this->resolved_at,
+            'resolved_by' => $this->whenLoaded('resolvedBy', fn () => $this->resolvedBy?->name),
+            'resolution_note' => $this->resolution_note,
         ];
     }
 }

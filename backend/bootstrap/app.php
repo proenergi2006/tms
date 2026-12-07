@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Middleware\EnsurePermission;
+use App\Http\Middleware\OspodApiKey;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Sentry\Laravel\Integration;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -18,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'permission' => EnsurePermission::class,
+            'ospod.apikey' => OspodApiKey::class,
         ]);
 
         // API murni — tidak ada route web bernama "login" untuk di-redirect.
@@ -55,4 +58,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 ], 401);
             }
         });
+
+        // Sentry (lihat config/sentry.php) — no-op sepenuhnya kalau
+        // SENTRY_LARAVEL_DSN kosong di .env, jadi aman didaftarkan selalu.
+        // Sebelumnya error 500 di TMS hanya diketahui kalau admin lapor
+        // manual atau seseorang cek storage/logs sendiri.
+        Integration::handles($exceptions);
     })->create();

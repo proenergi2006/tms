@@ -62,6 +62,11 @@ export const useSidebarCountsStore = defineStore('sidebarCounts', () => {
   // kalau ada perubahan dari luar tab ini, mis. approver lain), DAN oleh
   // halaman aksi (approve/reject/submit/resubmit) segera setelah aksinya
   // sukses supaya badge tidak menunggu siklus polling berikutnya.
+  //
+  // Badge stale-driver TIDAK di sini — dia dilayani stores/fleetPositions.js
+  // (poller sendiri, dipicu DefaultLayout.vue lewat startPolling()) supaya
+  // tidak ada dua poller independen yang sama-sama memanggil endpoint
+  // fleet-monitoring/positions.
   function refreshAll () {
     refreshApprovalPending()
     refreshRequestsSubmitted()

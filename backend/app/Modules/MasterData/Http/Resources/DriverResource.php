@@ -12,6 +12,7 @@ class DriverResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'syop_driver_id' => $this->syop_driver_id,
             'name' => $this->name,
             'license_number' => $this->license_number,
             'license_expiry' => $this->license_expiry,

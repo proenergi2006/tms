@@ -1,0 +1,267 @@
+// Katalog API POD & TMS — sumber tunggal untuk halaman /api-docs.
+// Diambil dari daftar rute Laravel (route:list) OSPOD dan TMS. Setiap grup:
+// { id, system, title, desc, auth, endpoints: [[method, path, fungsi, (contoh?)]] }.
+// `ex` (opsional) = { req, res } contoh singkat untuk endpoint penting.
+
+export const SYSTEMS = {
+  ospod: { label: 'OSPOD (API PWA POD)', base: '{OSPOD_URL}/api', color: '#ff7a00' },
+  tms: { label: 'TMS Backend', base: '{TMS_URL}/api/v1', color: '#1976d2' },
+  hook: { label: 'Webhook McEasy', base: '{TMS_URL}/api/v1', color: '#16a34a' },
+}
+
+const e = (method, path, desc, ex) => ({ method, path, desc, ex })
+
+export const GROUPS = [
+  {
+    id: 'ospod-driver', system: 'ospod', title: 'Login, profil, skor, SOS (PWA)',
+    desc: 'Dipanggil aplikasi PWA driver. Token driver diperoleh dari login dan dikirim sebagai Bearer.',
+    auth: 'Bearer token driver (kecuali login)',
+    endpoints: [
+      e('POST', '/auth/login', 'Masuk dengan No. Telepon + PIN. 5 kali salah mengunci akun sementara.', { req: '{ "no_telepon": "08xxxxxxxxxx", "pin": "******" }' }),
+      e('POST', '/auth/face-login', 'Masuk dengan wajah'),
+      e('POST', '/auth/logout', 'Keluar (cabut token)'),
+      e('GET', '/drivers/me', 'Profil driver'),
+      e('POST', '/drivers/me/photo', 'Unggah foto profil'),
+      e('POST', '/drivers/me/face', 'Daftarkan wajah'),
+      e('DELETE', '/drivers/me/face', 'Hapus data wajah'),
+      e('GET', '/drivers/me/license-status', 'Status SIM (dari SYOP/TMS)'),
+      e('GET', '/drivers/me/vehicle-legal-status', 'Status dokumen kendaraan'),
+      e('GET', '/drivers/me/notifications', 'Daftar notifikasi dalam aplikasi'),
+      e('POST', '/drivers/me/notifications/read-all', 'Tandai semua terbaca'),
+      e('POST', '/drivers/me/notifications/{id}/read', 'Tandai satu terbaca'),
+      e('GET', '/drivers/me/score', 'Skor driver (bulan berjalan dan per trip)'),
+      e('GET', '/drivers/me/behavior-summary', 'Ringkasan perilaku mengemudi'),
+      e('POST', '/drivers/me/score/events/{eventId}/appeal', 'Ajukan banding atas satu event skor'),
+      e('POST', '/sos', 'Kirim SOS dengan lokasi'),
+      e('GET', '/drivers/me/sos-alerts', 'Riwayat SOS driver'),
+    ],
+  },
+  {
+    id: 'ospod-trip', system: 'ospod', title: 'Trip pengiriman (PWA)',
+    desc: 'Siklus trip dari sisi driver: tahap, GPS, P2H, bukti, dan dokumen.',
+    auth: 'Bearer token driver',
+    endpoints: [
+      e('GET', '/shipments', 'Daftar trip aktif driver'),
+      e('GET', '/shipments/history', 'Riwayat trip'),
+      e('GET', '/shipments/{id}', 'Detail trip'),
+      e('POST', '/shipments/{id}/lifecycle-events', 'Catat tahap trip (mulai, tiba terminal, selesai muat, tiba customer, bongkar, selesai)'),
+      e('POST', '/shipments/{id}/location-pings', 'Kirim titik GPS dari HP'),
+      e('POST', '/shipments/{id}/tracking', 'Pelacakan'),
+      e('POST', '/shipments/{id}/pretrip-checklist', 'Simpan P2H sebelum jalan'),
+      e('POST', '/shipments/{id}/realization', 'Realisasi volume'),
+      e('POST', '/shipments/{id}/signature', 'Tanda tangan penerima'),
+      e('POST', '/shipments/{id}/photos', 'Unggah foto bukti'),
+      e('DELETE', '/shipments/{id}/photos/{photoId}', 'Hapus foto'),
+      e('POST', '/shipments/{id}/notes', 'Catatan trip'),
+      e('POST', '/shipments/{id}/perilaku-catatan', 'Catatan perilaku driver'),
+      e('POST', '/shipments/{id}/exception', 'Lapor kendala'),
+      e('GET', '/shipments/{id}/pod', 'Dokumen POD'),
+      e('GET', '/shipments/{id}/surat-jalan', 'Surat jalan'),
+    ],
+  },
+  {
+    id: 'ospod-tms', system: 'ospod', title: 'Konsumen TMS (server ke server)',
+    desc: 'Dipanggil backend TMS, bukan oleh PWA.',
+    auth: 'API key konsumen: OSPOD_CONSUMER_API_KEY (TMS) = TMS_OSPOD_CONSUMER_API_KEY (OSPOD)',
+    endpoints: [
+      e('GET', '/tms/shipments', 'Daftar trip untuk dashboard dan PDF'),
+      e('GET', '/tms/shipments/{id}', 'Detail trip'),
+      e('GET', '/tms/shipments/{id}/audit-log', 'Jejak audit trip'),
+      e('GET', '/tms/trip-metrics', 'Data trip + event + SOP untuk penilaian driver'),
+      e('GET', '/tms/fleet-positions', 'Posisi armada'),
+      e('GET', '/tms/drivers', 'Daftar akun POD'),
+      e('POST', '/tms/drivers', 'Buat akun driver'),
+      e('GET', '/tms/drivers/{id}', 'Detail akun'),
+      e('PATCH', '/tms/drivers/{id}', 'Ubah akun'),
+      e('POST', '/tms/drivers/{id}/reset-pin', 'Reset PIN'),
+      e('POST', '/tms/drivers/{id}/unlock', 'Buka kunci akun'),
+      e('GET', '/tms/behavior-summary', 'Ringkasan perilaku semua driver'),
+      e('GET', '/tms/drivers/{id}/behavior-summary', 'Ringkasan perilaku per driver'),
+      e('GET', '/tms/sos-alerts', 'Daftar SOS'),
+      e('GET', '/tms/photos/flagged', 'Foto yang ditandai'),
+    ],
+  },
+  {
+    id: 'tms-auth', system: 'tms', title: 'Auth & pengguna',
+    desc: 'Login pengguna TMS. Hak akses dicek per izin (permission) role.',
+    auth: 'Bearer token pengguna',
+    endpoints: [
+      e('POST', '/auth/login', 'Login TMS'),
+      e('POST', '/auth/logout', 'Keluar'),
+      e('POST', '/auth/sso', 'Login SSO'),
+      e('GET', '/user', 'Profil pengguna aktif'),
+      e('GET', '/permissions', 'Daftar izin'),
+    ],
+  },
+  {
+    id: 'tms-shipments', system: 'tms', title: 'Pengiriman',
+    desc: 'Data pengiriman dari OSPOD yang ditampilkan di TMS.',
+    auth: 'Bearer token pengguna',
+    endpoints: [
+      e('GET', '/shipments', 'Daftar pengiriman'),
+      e('GET', '/shipments/{id}', 'Detail pengiriman'),
+      e('GET', '/shipments/{id}/media', 'Foto, tanda tangan, selfie (dipakai PDF laporan)'),
+      e('GET', '/shipments/{id}/audit-log', 'Jejak audit'),
+      e('GET', '/shipments/export', 'Ekspor'),
+    ],
+  },
+  {
+    id: 'tms-dashboard', system: 'tms', title: 'Dashboard & alert',
+    desc: 'Data Control Tower dan empat pilar dashboard, serta antrian alert dengan SLA respon.',
+    auth: 'Bearer token pengguna · izin dashboard.view / alert.handle',
+    endpoints: [
+      e('GET', '/dashboards/{pillar}', 'pillar: monitoring (Control Tower & Monitoring Center), safety, fleet, customer', { req: 'GET /dashboards/monitoring?branch_id=6', res: 'data: { shipments[], units[], alerts[], simulation }' }),
+      e('GET', '/alerts', 'Antrian alert (filter status, severity, cabang)'),
+      e('POST', '/alerts/{id}/acknowledge', 'Akui alert (menghentikan hitung SLA respon)'),
+      e('POST', '/alerts/{id}/handle', 'Tandai sedang ditangani'),
+      e('POST', '/alerts/{id}/close', 'Tutup alert dengan keterangan'),
+    ],
+  },
+  {
+    id: 'tms-scoring', system: 'tms', title: 'Penilaian driver',
+    desc: 'Skor per trip dan bulanan, review event, dan banding driver.',
+    auth: 'Bearer token pengguna · izin driver-score.view / review / configure',
+    endpoints: [
+      e('GET', '/driver-scoring/ranking', 'Peringkat driver'),
+      e('GET', '/driver-scoring/drivers/{syopDriverId}', 'Detail skor satu driver'),
+      e('GET', '/driver-scoring/events', 'Daftar event penilaian'),
+      e('PATCH', '/driver-scoring/events/{id}/review', 'Review event (mis. tandai FALSE_ALARM)'),
+      e('GET', '/driver-scoring/appeals', 'Daftar banding'),
+      e('POST', '/driver-scoring/appeals/{id}/decide', 'Putuskan banding (diterima = skor dihitung ulang)'),
+      e('GET', '/driver-scoring/config', 'Baca konfigurasi bobot dan ambang'),
+      e('PUT', '/driver-scoring/config', 'Ubah konfigurasi'),
+      e('POST', '/driver-scoring/periods/{period}/finalize', 'Finalisasi periode'),
+      e('POST', '/driver-scoring/sync', 'Sinkron dari OSPOD (dijadwalkan tiap jam)'),
+    ],
+  },
+  {
+    id: 'tms-monitoring', system: 'tms', title: 'Monitoring',
+    desc: 'Kamera live, intercom, perangkat telematika, geofence, rute baku, shift, dan pengaturan.',
+    auth: 'Bearer token pengguna · izin monitoring.manage / camera.live / intercom.talk',
+    endpoints: [
+      e('GET', '/monitoring/live-stream', 'URL kamera live per kendaraan'),
+      e('GET', '/monitoring/intercom', 'Konfigurasi intercom'),
+      e('POST', '/monitoring/intercom/voice', 'Pesan suara (TTS) ke speaker kabin'),
+      e('POST', '/monitoring/intercom/talk-log', 'Catat percakapan intercom'),
+      e('GET', '/monitoring/devices', 'Perangkat telematika dan status online'),
+      e('GET', '/monitoring/geofences', 'Daftar geofence'),
+      e('POST', '/monitoring/geofences', 'Tambah geofence'),
+      e('PUT', '/monitoring/geofences/{id}', 'Ubah geofence'),
+      e('DELETE', '/monitoring/geofences/{id}', 'Hapus geofence'),
+      e('GET', '/monitoring/routes', 'Rute baku'),
+      e('POST', '/monitoring/routes', 'Tambah rute baku'),
+      e('PUT', '/monitoring/routes/{id}', 'Ubah rute'),
+      e('DELETE', '/monitoring/routes/{id}', 'Hapus rute'),
+      e('GET', '/monitoring/routes/suggestions', 'Saran rute dari riwayat trip'),
+      e('GET', '/monitoring/shifts', 'Shift operator'),
+      e('POST', '/monitoring/shifts', 'Tambah shift'),
+      e('DELETE', '/monitoring/shifts/{id}', 'Hapus shift'),
+      e('POST', '/monitoring/shift-assignments', 'Tugaskan operator ke shift'),
+      e('DELETE', '/monitoring/shift-assignments/{id}', 'Hapus penugasan'),
+      e('GET', '/monitoring/settings', 'Baca pengaturan (target, ambang)'),
+      e('PUT', '/monitoring/settings', 'Ubah pengaturan'),
+      e('GET', '/monitoring/customers', 'Profil customer'),
+      e('PUT', '/monitoring/customers', 'Ubah profil customer'),
+      e('POST', '/monitoring/notify-test', 'Tes kirim Telegram/WhatsApp'),
+    ],
+  },
+  {
+    id: 'tms-fleet', system: 'tms', title: 'Armada live, coaching, komplain, akun POD',
+    desc: 'Posisi dan risiko armada, tindak lanjut coaching, komplain customer, dan akun driver POD.',
+    auth: 'Bearer token pengguna',
+    endpoints: [
+      e('GET', '/fleet-monitoring/positions', 'Posisi armada'),
+      e('GET', '/fleet-monitoring/active-risks', 'Risiko aktif armada'),
+      e('GET', '/coachings', 'Daftar coaching'),
+      e('POST', '/coachings', 'Buat coaching'),
+      e('POST', '/coachings/{id}/complete', 'Selesaikan coaching'),
+      e('GET', '/complaints', 'Daftar komplain'),
+      e('POST', '/complaints', 'Buat komplain'),
+      e('POST', '/complaints/{id}/close', 'Tutup komplain'),
+      e('GET', '/pod-accounts', 'Akun POD'),
+      e('POST', '/pod-accounts', 'Buat akun'),
+      e('PATCH', '/pod-accounts/{id}', 'Ubah akun'),
+      e('POST', '/pod-accounts/{id}/reset-pin', 'Reset PIN'),
+      e('POST', '/pod-accounts/{id}/unlock', 'Buka kunci akun'),
+    ],
+  },
+  {
+    id: 'tms-proxy', system: 'tms', title: 'Untuk OSPOD (skor, banding, SIM, dokumen)',
+    desc: 'Endpoint milik TMS yang dipanggil backend OSPOD, supaya PWA driver menampilkan skor, banding, status SIM, dan dokumen kendaraan dari TMS.',
+    auth: 'Header X-OSPOD-Api-Key (bukan token pengguna)',
+    endpoints: [
+      e('GET', '/ospod/driver-score', 'Skor driver dari OSPOD'),
+      e('POST', '/ospod/driver-score/appeals', 'Kirim banding'),
+      e('GET', '/ospod/driver-license-status', 'Status SIM driver'),
+      e('GET', '/ospod/fleet-legal-docs', 'Dokumen legal armada'),
+    ],
+  },
+  {
+    id: 'hook-ingest', system: 'hook', title: 'Webhook telematika (pintu masuk McEasy)',
+    desc: 'Satu-satunya endpoint tempat vendor alat mengirim data. Mendukung banyak item per permintaan dan menolak duplikat berdasarkan kind:id.',
+    auth: 'HMAC-SHA256 (bukan Bearer). Tanpa secret terkonfigurasi, semua webhook ditolak.',
+    endpoints: [
+      e('POST', '/telematics/webhook/{vendor}', 'Terima batch pesan telematika. Respons: received, duplicates, failed.', {
+        req: 'X-Timestamp: 1767225600\nX-Signature: sha256=<HMAC_SHA256(secret, timestamp + "." + body)>\n\n{ "items": [\n  { "kind": "event", "id": "mc-98123", "plate": "B 9106 SYN", "driver_id": 812,\n    "code": "dms_fatigue_l2", "time": "2026-11-27T09:14:05+07:00",\n    "lat": -6.2, "lng": 106.8, "speed": 64, "video_url": "https://…/klip.mp4" }\n] }',
+        res: '{ "received": 1, "duplicates": 0, "failed": 0 }',
+      }),
+    ],
+  },
+]
+
+export const MESSAGE_KINDS = [
+  { kind: 'event', required: 'id, plate, code, time', optional: 'driver_id, lat, lng, speed, video_url, device_id', note: 'Kejadian (alert dan penilaian). Kode dipetakan lewat katalog di bawah.' },
+  { kind: 'position', required: 'id, plate, time, lat, lng', optional: 'speed, ignition, driver_id, heading, device_id', note: 'Posisi terkini; menggerakkan peta Control Tower dan status armada.' },
+  { kind: 'fuel', required: 'id, plate, time', optional: 'level_liters, rpm, odometer_km, engine_hours', note: 'Level BBM dan odometer; penurunan tajam di luar lokasi resmi memicu alert.' },
+  { kind: 'trip', required: 'id, plate, start', optional: 'end, distance_km, fuel_liters, idle_minutes, max_speed', note: 'Ringkasan trip alat; dicocokkan ke trip kita lewat plat dan waktu.' },
+  { kind: 'session', required: 'id, plate, driver_id, time', optional: 'action (login/logout), source (rfid/face), device_id', note: 'Login driver ke unit; dasar mengaitkan event ke driver.' },
+  { kind: 'health', required: 'id, plate, time', optional: 'camera_status (ok/blocked), device_id', note: 'Kondisi kamera dan perangkat.' },
+]
+
+export const EVENT_CODES = [
+  ['dms_fatigue_l1', 'Mengantuk level 1', 'high'],
+  ['dms_fatigue_l2', 'Mengantuk, mata tertutup', 'critical'],
+  ['dms_yawn', 'Menguap', 'low'],
+  ['dms_phone', 'Memakai HP saat berjalan', 'critical'],
+  ['dms_smoking', 'Merokok', 'medium'],
+  ['dms_seatbelt', 'Tanpa sabuk pengaman', 'medium'],
+  ['dms_distraction', 'Terdistraksi', 'hanya skor'],
+  ['camera_blocked', 'Kamera kabin ditutup', 'critical'],
+  ['adas_forward_collision', 'Potensi tabrakan depan', 'high'],
+  ['adas_lane_departure', 'Keluar jalur', 'hanya skor'],
+  ['adas_headway', 'Jarak aman terlalu dekat', 'hanya skor'],
+  ['harsh_braking', 'Rem mendadak', 'hanya skor'],
+  ['harsh_acceleration', 'Gas mendadak', 'hanya skor'],
+  ['harsh_cornering', 'Belok tajam', 'hanya skor'],
+  ['overspeed', 'Ngebut', 'hanya skor'],
+  ['idle_long', 'Idle terlalu lama', 'hanya skor'],
+  ['fuel_over_standard', 'BBM di atas standar', 'hanya skor'],
+  ['manhole_open', 'Man hole dibuka di luar lokasi resmi', 'critical'],
+  ['bottom_loading', 'Bottom loading di luar lokasi resmi', 'critical'],
+  ['sos', 'Tombol SOS', 'critical'],
+]
+
+export const ENV_VARS = [
+  ['TELEMATICS_<VENDOR>_SECRET', 'Secret HMAC webhook vendor (wajib; tanpa ini webhook ditolak)'],
+  ['TELEMATICS_<VENDOR>_BASE_URL / _TOKEN', 'Alamat dan token REST vendor untuk pull terjadwal'],
+  ['TELEMATICS_<VENDOR>_LIVE_URL / _LIVE_TYPE', 'Pola URL kamera live (hls, mp4, iframe)'],
+  ['TELEMATICS_<VENDOR>_INTERCOM_URL / _FORMAT / _VOICE', 'Intercom ke speaker kabin'],
+  ['OSPOD_CONSUMER_API_KEY', 'API key TMS untuk memanggil OSPOD (harus sama dengan TMS_OSPOD_CONSUMER_API_KEY di OSPOD)'],
+  ['TELEGRAM_BOT_TOKEN, WHATSAPP_GATEWAY_URL / _TOKEN', 'Notifikasi alert kritis ke tim'],
+]
+
+export const FLOW = [
+  ['McEasy', 'Perangkat dan cloud mengirim event, posisi, BBM lewat webhook atau diambil berkala (pull tiap 5 menit + harian 02.00).'],
+  ['TMS ingest', 'Verifikasi HMAC, tolak duplikat, petakan kode, perbarui status kendaraan, buat alert, hitung penilaian.'],
+  ['OSPOD', 'Dua arah: TMS membaca trip dari OSPOD lewat /api/tms/*, dan OSPOD mengambil skor, banding, SIM, dokumen dari TMS lewat /ospod/*.'],
+  ['PWA POD', 'Driver melihat skor, event, banding, dan notifikasi. PWA tidak memanggil McEasy langsung, supaya token vendor tidak terbuka di HP.'],
+]
+
+export const NOT_YET = [
+  'Adapter khusus McEasy (pemetaan alert-code dan format respons): menunggu token sandbox dan contoh JSON asli.',
+  'API notifikasi push (Web Push) untuk PWA.',
+  'Panggilan suara atau video antar-HP (WebRTC).',
+  'Event alat tanpa trip belum masuk skor bulanan.',
+]
+
+export const countEndpoints = () => GROUPS.reduce((n, g) => n + g.endpoints.length, 0)

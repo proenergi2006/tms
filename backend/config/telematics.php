@@ -1,0 +1,62 @@
+<?php
+
+use App\Modules\Monitoring\Telematics\CanonicalProvider;
+use App\Modules\Monitoring\Telematics\ExampleVendorProvider;
+use App\Modules\Monitoring\Telematics\McEasyProvider;
+
+// Integrasi perangkat telematika (MDVR/GPS/ADAS/DMS/CANbus) — vendor-agnostik.
+// Vendor baru = tambahkan satu entri di sini (+ adapter bila format datanya
+// bukan payload kanonik, lihat docs/telematics-integration.md). Rahasia
+// (secret/token) HANYA dari env, tidak pernah disimpan di database.
+return [
+    'vendors' => [
+        // Vendor "generic": mengirim payload kanonik apa adanya (atau lewat n8n/middleware
+        // yang menerjemahkan ke payload kanonik). Dipakai juga oleh simulator.
+        'generic' => [
+            'adapter' => CanonicalProvider::class,
+            'secret' => env('TELEMATICS_GENERIC_SECRET'),
+            'base_url' => env('TELEMATICS_GENERIC_BASE_URL'),
+            'token' => env('TELEMATICS_GENERIC_TOKEN'),
+            // Siaran langsung kamera: template URL, mis. https://host/live/{device_id}/{channel}.m3u8
+            'live_url_template' => env('TELEMATICS_GENERIC_LIVE_URL'),
+            'live_type' => env('TELEMATICS_GENERIC_LIVE_TYPE', 'hls'),
+            // Intercom ke speaker kabin: pesan suara (TTS) + bicara langsung lewat gateway WebSocket
+            'voice_enabled' => (bool) env('TELEMATICS_GENERIC_VOICE', false),
+            'intercom_url_template' => env('TELEMATICS_GENERIC_INTERCOM_URL'),
+            'intercom_format' => env('TELEMATICS_GENERIC_INTERCOM_FORMAT', 'webm-opus'),
+        ],
+        // McEasy (docs.mceasy.com). Webhook: POST /api/v1/telematics/webhook/mceasy. Secret diterbitkan support McEasy
+        // (isi persis seperti yang diberikan). Live view = webview iframe; isi LIVE_URL mis.
+        // https://DOMAIN/webview/livestream?imei={device_id}&channel={channel}&token=... dengan LIVE_TYPE=iframe.
+        'mceasy' => [
+            'adapter' => McEasyProvider::class,
+            'secret' => env('TELEMATICS_MCEASY_SECRET'),
+            'base_url' => env('TELEMATICS_MCEASY_BASE_URL'),
+            'token' => env('TELEMATICS_MCEASY_TOKEN'),
+            'live_url_template' => env('TELEMATICS_MCEASY_LIVE_URL'),
+            'live_type' => env('TELEMATICS_MCEASY_LIVE_TYPE', 'iframe'),
+            // Door (DVC-A1/D1) dianggap man hole HANYA bila sensor pintu terpasang di man hole.
+            'door_as_manhole' => (bool) env('TELEMATICS_MCEASY_DOOR_AS_MANHOLE', false),
+            // Ubah pemetaan event_id McEasy → kode kanonik; '' = abaikan event itu. Mis. [24 => 'camera_blocked', 26 => '']
+            'event_overrides' => [],
+        ],
+        // Contoh vendor dengan format sendiri — ganti sesuai dokumentasi vendor terpilih.
+        'example' => [
+            'adapter' => ExampleVendorProvider::class,
+            'secret' => env('TELEMATICS_EXAMPLE_SECRET'),
+            'base_url' => env('TELEMATICS_EXAMPLE_BASE_URL'),
+            'token' => env('TELEMATICS_EXAMPLE_TOKEN'),
+            'live_url_template' => env('TELEMATICS_EXAMPLE_LIVE_URL'),
+            'live_type' => env('TELEMATICS_EXAMPLE_LIVE_TYPE', 'hls'),
+            'voice_enabled' => (bool) env('TELEMATICS_EXAMPLE_VOICE', false),
+            'intercom_url_template' => env('TELEMATICS_EXAMPLE_INTERCOM_URL'),
+            'intercom_format' => env('TELEMATICS_EXAMPLE_INTERCOM_FORMAT', 'webm-opus'),
+        ],
+    ],
+
+    // Stream contoh publik, HANYA dipakai saat mode simulasi menyala dan vendor belum terhubung.
+    'demo_stream_url' => env('TELEMATICS_DEMO_STREAM_URL', 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'),
+
+    // Toleransi selisih jam (detik) antara X-Timestamp webhook dan jam server (cegah replay).
+    'replay_window_seconds' => 300,
+];

@@ -4,6 +4,7 @@
   import { useRouter } from 'vue-router'
   import { approvalsApi } from '@/api/approval'
   import { reportsApi } from '@/api/fleetHistory'
+  import { fleetMonitoringApi } from '@/api/fleetMonitoring'
   import { requestsApi, workOrdersApi } from '@/api/maintenance'
   import { fleetsApi } from '@/api/masterData'
   import StatusChip from '@/components/StatusChip.vue'
@@ -26,6 +27,7 @@
   const profitability = ref([])
   const fleetStatus = ref({ ready: [], breakdown: [], service: [], nonaktif: [] })
   const reliability = ref(null)
+  const activeRisks = ref([])
 
   // -- Ringkasan khusus SA: pengajuan/WO cabangnya sendiri (branch-scoped
   // lewat WorkOrderController::index()) yang butuh tindak lanjut SA — mulai
@@ -35,6 +37,24 @@
   const myWorkOrders = ref([])
 
   const priorityColor = priority => ({ high: 'error', medium: 'warning', low: 'default' }[priority] ?? 'default')
+
+  // Setiap risiko (dokumen kendaraan ATAU SIM driver sendiri) jadi satu chip
+  // terpisah — satu driver bisa punya beberapa chip sekaligus (mis. STNK
+  // kedaluwarsa DAN SIM akan habis), lihat FleetMonitoringService::riskFor().
+  function riskIssueChips (risk) {
+    return [
+      ...risk.vehicle_issues.map(issue => ({
+        text: t(issue.is_expired ? 'dashboard.docExpired' : 'dashboard.docExpiringSoon', { docType: issue.doc_type }),
+        color: issue.is_expired ? 'error' : 'warning',
+      })),
+      ...(risk.license_issue
+        ? [{
+          text: t(risk.license_issue.is_expired ? 'dashboard.licenseExpired' : 'dashboard.licenseExpiringSoon'),
+          color: risk.license_issue.is_expired ? 'error' : 'warning',
+        }]
+        : []),
+    ]
+  }
 
   const waitingApprovalCount = computed(() => myWorkOrders.value.filter(wo => wo.approval_status === 'submitted').length)
   const needsAction = computed(() => myWorkOrders.value
@@ -91,6 +111,11 @@
         auth.hasPermission('fleet.view')
           ? fleetsApi.reliabilitySummary().then(({ data }) => {
             reliability.value = data.data
+          })
+          : null,
+        auth.hasPermission('fleet-monitoring.view')
+          ? fleetMonitoringApi.activeRisks().then(({ data }) => {
+            activeRisks.value = data.data
           })
           : null,
         auth.role === 'sa'
@@ -342,6 +367,48 @@
                 />
               </v-list>
             </div>
+          </v-card-text>
+        </v-card>
+      </v-col>
+    </v-row>
+
+    <v-row v-if="auth.hasPermission('fleet-monitoring.view')" class="mt-2">
+      <v-col cols="12">
+        <v-card :loading="loading">
+          <v-card-title>{{ t('dashboard.activeFleetRisks') }}</v-card-title>
+          <v-card-subtitle>{{ t('dashboard.activeFleetRisksSubtitle') }}</v-card-subtitle>
+
+          <v-list v-if="activeRisks.length > 0" density="compact" lines="two">
+            <v-list-item
+              v-for="risk in activeRisks"
+              :key="risk.id_dsd"
+              :subtitle="risk.kendaraan_plat"
+              :title="risk.driver.nama"
+              :to="'/fleet-monitoring'"
+            >
+              <template #prepend>
+                <v-avatar color="error" variant="tonal">
+                  <v-icon icon="mdi-alert-octagon-outline" />
+                </v-avatar>
+              </template>
+
+              <template #append>
+                <v-chip
+                  v-for="chip in riskIssueChips(risk)"
+                  :key="chip.text"
+                  class="ml-1"
+                  :color="chip.color"
+                  size="x-small"
+                  variant="tonal"
+                >
+                  {{ chip.text }}
+                </v-chip>
+              </template>
+            </v-list-item>
+          </v-list>
+
+          <v-card-text v-else>
+            <v-alert type="success" variant="tonal">{{ t('dashboard.noActiveFleetRisks') }}</v-alert>
           </v-card-text>
         </v-card>
       </v-col>

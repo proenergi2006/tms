@@ -30,4 +30,21 @@ class Driver extends Model
     {
         return $this->belongsTo(Fleet::class);
     }
+
+    /**
+     * Sama semantik dengan FleetLegalDoc::isExpiringSoon() — "akan habis"
+     * berarti belum lewat TAPI dalam $days hari ke depan, bukan dua kondisi
+     * yang saling lepas dari "sudah lewat" (lihat isLicenseExpired()).
+     */
+    public function isLicenseExpiringSoon(int $days = 30): bool
+    {
+        return $this->license_expiry !== null
+            && $this->license_expiry->isFuture()
+            && now()->diffInDays($this->license_expiry, false) <= $days;
+    }
+
+    public function isLicenseExpired(): bool
+    {
+        return $this->license_expiry !== null && $this->license_expiry->isPast();
+    }
 }

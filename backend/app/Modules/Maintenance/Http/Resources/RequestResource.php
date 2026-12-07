@@ -20,6 +20,7 @@ class RequestResource extends JsonResource
             'fleet' => new FleetResource($this->whenLoaded('fleet')),
             'tar_no' => $this->tar_no,
             'diagnosis' => $this->diagnosis,
+            'failure_category' => $this->failure_category,
             'estimated_days' => $this->estimated_days,
             'odometer_km' => $this->odometer_km,
             // $this->trouble_date sudah di-cast model ke Carbon ('date:Y-m-d'),

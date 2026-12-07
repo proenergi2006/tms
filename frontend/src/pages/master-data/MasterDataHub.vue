@@ -8,7 +8,8 @@
   import ConfirmDialog from '@/components/ConfirmDialog.vue'
   import StatusChip from '@/components/StatusChip.vue'
   import { useAuthStore } from '@/stores/auth'
-  import { formatCurrency } from '@/utils/format'
+  import { downloadBlob } from '@/utils/download'
+  import { formatCurrency, formatDateTime } from '@/utils/format'
 
   // Master Data — CRUD referensi pendukung (cabang, driver, mekanik, vendor,
   // gudang, sparepart, jenis biaya, jenis pekerjaan). Armada punya halaman
@@ -146,6 +147,9 @@
         // default dari backend), cuma bisa diisi lewat edit.
         { key: 'criteria', label: t('masterData.criteria'), type: 'select', options: sparepartCriteriaOptions.value, editOnly: true },
         { key: 'status', label: t('common.status'), type: 'select', options: sparepartStatusOptions.value, editOnly: true },
+        // Alasan perubahan stok manual — dikirim bersama stock_qty dan masuk
+        // ke catatan mutasi 'adjustment' di Riwayat Stok (bukan kolom sparepart).
+        { key: 'stock_note', label: t('masterData.stockNote'), type: 'text', editOnly: true, noDetail: true },
       ],
     },
     {
@@ -301,9 +305,15 @@
     dialog.value = true
   }
 
+  // Stok sparepart saat form dibuka — stock_qty hanya dikirim kalau diubah
+  // user, supaya simpan data lain tidak menimpa stok yang berubah (mis.
+  // terpakai di WO) sejak daftar dimuat dan tercatat sebagai penyesuaian palsu.
+  let editOriginalStock = null
+
   function openEdit (row) {
     isEdit.value = true
     form.value = { ...row }
+    editOriginalStock = row.stock_qty
     if (hasBranchField.value && auth.isBranchScoped) {
       form.value.branch_id = auth.branchId
     }
@@ -315,7 +325,12 @@
     saving.value = true
     errorMessage.value = null
     try {
-      await (isEdit.value ? activeTab().api.update(form.value.id, form.value) : activeTab().api.create(form.value))
+      const payload = { ...form.value }
+      if (isEdit.value && activeTab().value === 'spareparts' && payload.stock_qty === editOriginalStock) {
+        delete payload.stock_qty
+        delete payload.stock_note
+      }
+      await (isEdit.value ? activeTab().api.update(form.value.id, payload) : activeTab().api.create(payload))
       dialog.value = false
       await loadTab()
     } catch (error) {
@@ -323,6 +338,68 @@
     } finally {
       saving.value = false
     }
+  }
+
+  // Riwayat stok (kartu stok) per sparepart — hanya tab Sparepart.
+  const historyDialog = ref(false)
+  const historyRow = ref(null)
+  const historyItems = ref([])
+  const historyTotal = ref(0)
+  const historyLoading = ref(false)
+  const historyFilter = ref({ type: null, from: '', to: '' })
+  const historyPage = ref(1)
+  const historyPerPage = ref(10)
+  const movementTypeOptions = computed(() => ['initial', 'out', 'return', 'adjustment']
+    .map(value => ({ title: t(`enums.stockMovementType.${value}`), value })))
+  const historyHeaders = computed(() => [
+    { title: t('common.date'), key: 'created_at', sortable: false },
+    { title: t('masterData.movementType'), key: 'type', sortable: false },
+    { title: t('masterData.stockChange'), key: 'qty_change', sortable: false, align: 'end' },
+    { title: t('masterData.stockBefore'), key: 'stock_before', sortable: false, align: 'end' },
+    { title: t('masterData.stockAfter'), key: 'stock_after', sortable: false, align: 'end' },
+    { title: t('masterData.movementWo'), key: 'work_order_id', sortable: false },
+    { title: t('masterData.movementBy'), key: 'user', sortable: false },
+    { title: t('masterData.movementNotes'), key: 'notes', sortable: false },
+  ])
+
+  function historyParams () {
+    const f = historyFilter.value
+    return { ...(f.type ? { type: f.type } : {}), ...(f.from ? { from: f.from } : {}), ...(f.to ? { to: f.to } : {}) }
+  }
+
+  async function loadHistory () {
+    if (!historyRow.value) {
+      return
+    }
+    historyLoading.value = true
+    try {
+      const { data } = await sparepartsApi.stockMovements(historyRow.value.id, {
+        ...historyParams(), page: historyPage.value, per_page: historyPerPage.value,
+      })
+      historyItems.value = data.data
+      historyTotal.value = data.meta?.total ?? data.data.length
+    } finally {
+      historyLoading.value = false
+    }
+  }
+
+  function openHistory (row) {
+    historyRow.value = row
+    historyFilter.value = { type: null, from: '', to: '' }
+    historyPage.value = 1
+    historyItems.value = []
+    historyDialog.value = true
+    loadHistory()
+  }
+
+  function applyHistoryFilter () {
+    historyPage.value = 1
+    loadHistory()
+  }
+
+  async function exportHistory () {
+    const { data } = await sparepartsApi.stockMovementsExport(historyRow.value.id, historyParams())
+    downloadBlob(data, `riwayat-stok-${historyRow.value.sku}.xlsx`)
   }
 
   // -- Detail (read-only) --
@@ -454,6 +531,15 @@
         <template #item.actions="{ item }">
           <v-btn icon="mdi-eye-outline" size="small" variant="text" @click="openDetail(item)" />
 
+          <v-btn
+            v-if="activeTab().value === 'spareparts'"
+            icon="mdi-history"
+            size="small"
+            :title="t('masterData.stockHistory')"
+            variant="text"
+            @click="openHistory(item)"
+          />
+
           <template v-if="canManage">
             <v-btn icon="mdi-pencil-outline" size="small" variant="text" @click="openEdit(item)" />
             <v-btn icon="mdi-delete-outline" size="small" variant="text" @click="confirmDelete(item)" />
@@ -505,7 +591,7 @@
         <v-card-title>{{ t('masterData.detail') }} — {{ activeTab().label }}</v-card-title>
 
         <v-card-text>
-          <v-row v-for="field in activeTab().fields" :key="field.key" density="compact">
+          <v-row v-for="field in activeTab().fields.filter(f => !f.noDetail)" :key="field.key" density="compact">
             <v-col class="text-medium-emphasis" cols="5">{{ field.label }}</v-col>
 
             <v-col cols="7">
@@ -518,6 +604,84 @@
         <v-card-actions>
           <v-spacer />
           <v-btn variant="text" @click="detailDialog = false">{{ t('common.close') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="historyDialog" max-width="1000">
+      <v-card v-if="historyRow">
+        <v-card-title>{{ t('masterData.stockHistory') }} — {{ historyRow.sku }} {{ historyRow.name }}</v-card-title>
+
+        <v-card-text>
+          <v-row density="compact">
+            <v-col cols="12" md="3">
+              <v-select
+                v-model="historyFilter.type"
+                clearable
+                density="compact"
+                hide-details
+                item-title="title"
+                item-value="value"
+                :items="movementTypeOptions"
+                :label="t('masterData.movementType')"
+                @update:model-value="applyHistoryFilter"
+              />
+            </v-col>
+
+            <v-col cols="6" md="3">
+              <v-text-field
+                v-model="historyFilter.from"
+                density="compact"
+                hide-details
+                :label="t('masterData.movementFrom')"
+                type="date"
+                @update:model-value="applyHistoryFilter"
+              />
+            </v-col>
+
+            <v-col cols="6" md="3">
+              <v-text-field
+                v-model="historyFilter.to"
+                density="compact"
+                hide-details
+                :label="t('masterData.movementTo')"
+                type="date"
+                @update:model-value="applyHistoryFilter"
+              />
+            </v-col>
+
+            <v-col class="text-end" cols="12" md="3">
+              <v-btn prepend-icon="mdi-file-excel-outline" variant="tonal" @click="exportHistory">{{ t('masterData.movementExport') }}</v-btn>
+            </v-col>
+          </v-row>
+
+          <v-data-table-server
+            v-model:items-per-page="historyPerPage"
+            v-model:page="historyPage"
+            class="mt-3"
+            :headers="historyHeaders"
+            :items="historyItems"
+            :items-length="historyTotal"
+            :loading="historyLoading"
+            :no-data-text="t('masterData.movementEmpty')"
+            @update:options="loadHistory"
+          >
+            <template #item.created_at="{ item }">{{ formatDateTime(item.created_at) }}</template>
+            <template #item.type="{ item }">{{ t(`enums.stockMovementType.${item.type}`) }}</template>
+
+            <template #item.qty_change="{ item }">
+              <span :class="item.qty_change < 0 ? 'text-error' : 'text-success'">{{ item.qty_change > 0 ? '+' : '' }}{{ item.qty_change }}</span>
+            </template>
+
+            <template #item.work_order_id="{ item }">{{ item.work_order_id ? `#${item.work_order_id}` : '-' }}</template>
+            <template #item.user="{ item }">{{ item.user?.name ?? '-' }}</template>
+            <template #item.notes="{ item }">{{ item.notes ?? '-' }}</template>
+          </v-data-table-server>
+        </v-card-text>
+
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="historyDialog = false">{{ t('common.close') }}</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

@@ -59,4 +59,13 @@ interface SyopDataProviderInterface
      * Data perjalanan/distribusi dari SYOP.
      */
     public function getDataPerjalanan(array $filters = []): Collection;
+
+    /**
+     * Tanggal invoice per pengiriman (id_dsd) — pro_invoice_admin_detail ⨝ pro_invoice_admin.
+     * Hanya id_dsd yang SUDAH ditagihkan yang muncul; satu DO bisa punya >1 invoice → ambil tanggal paling awal.
+     *
+     * @param  array<int, int>  $idDsd
+     * @return array<int, array{no_invoice: ?string, tgl_invoice: string, is_lunas: bool}> keyed by id_dsd
+     */
+    public function getInvoiceByDsd(array $idDsd): array;
 }

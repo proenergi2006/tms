@@ -7,6 +7,7 @@
   import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
   import NotificationMenu from '@/components/NotificationMenu.vue'
   import { useAuthStore } from '@/stores/auth'
+  import { useFleetPositionsStore } from '@/stores/fleetPositions'
   import { useSidebarCountsStore } from '@/stores/sidebarCounts'
 
   // Item menu sidebar — disaring sesuai permission pengguna (RBAC), lihat
@@ -34,11 +35,18 @@
   // logout di app ini karena token cuma di memory (lihat stores/auth.js).
   const sidebarCounts = useSidebarCountsStore()
 
+  // Badge menu Monitoring Live dilayani poller-nya sendiri (bukan
+  // sidebarCounts) — lihat stores/fleetPositions.js untuk alasan kenapa
+  // dipisah (satu poller adaptif, dipakai bareng oleh badge ini DAN halaman
+  // FleetMonitoring.vue, supaya tidak dobel request ke endpoint yang sama).
+  const fleetPositions = useFleetPositionsStore()
+
   let sidebarCountsPoll = null
 
   onMounted(() => {
     sidebarCounts.refreshAll()
     sidebarCountsPoll = setInterval(sidebarCounts.refreshAll, 60_000)
+    fleetPositions.startPolling()
   })
 
   onBeforeUnmount(() => {
@@ -78,6 +86,17 @@
       heading: t('nav.groupFleet'),
       items: [
         { title: t('nav.fleets'), icon: 'mdi-truck-outline', to: '/fleets', permission: 'fleet.view' },
+        {
+          title: t('nav.fleetMonitoring'),
+          icon: 'mdi-map-marker-radius-outline',
+          to: '/fleet-monitoring',
+          permission: 'fleet-monitoring.view',
+          badge: fleetPositions.staleDriverCount > 0 ? fleetPositions.staleDriverCount : null,
+        },
+        { title: t('nav.shipments'), icon: 'mdi-truck-delivery-outline', to: '/shipments', permission: 'shipment.view' },
+        { title: t('nav.logisticsDashboard'), icon: 'mdi-view-dashboard-variant-outline', to: '/dashboards', permission: 'dashboard.view' },
+        { title: t('nav.driverScoring'), icon: 'mdi-podium', to: '/driver-scoring', permission: 'driver-score.view' },
+        { title: t('nav.podAccounts'), icon: 'mdi-account-key-outline', to: '/pod-accounts', permission: 'pod-account.view' },
         { title: t('nav.masterData'), icon: 'mdi-database-outline', to: '/master-data', permission: 'master-data.view' },
         { title: t('nav.assets'), icon: 'mdi-desktop-classic', to: '/assets', permission: 'asset.view' },
       ],
@@ -86,6 +105,8 @@
       heading: t('nav.groupReports'),
       items: [
         { title: t('nav.reports'), icon: 'mdi-chart-line', to: '/reports/fleet-profitability', permission: 'report.view' },
+        { title: t('nav.fuelLossReport'), icon: 'mdi-gas-station-outline', to: '/reports/fuel-losses', permission: 'report.view' },
+        { title: t('nav.slaReport'), icon: 'mdi-clock-alert-outline', to: '/reports/sla', permission: 'report.view' },
         { title: t('nav.managementOverview'), icon: 'mdi-view-dashboard-outline', to: '/reports/management-overview', permission: 'report.view' },
       ],
     },
@@ -96,6 +117,8 @@
         { title: t('nav.users'), icon: 'mdi-account-multiple-outline', to: '/users', permission: 'user.manage' },
         { title: t('nav.approvalSteps'), icon: 'mdi-sitemap-outline', to: '/approval-steps', permission: 'approval-step.manage' },
         { title: t('nav.auditLog'), icon: 'mdi-history', to: '/audit-logs', permission: 'audit-log.view' },
+        { title: t('nav.apiDocs'), icon: 'mdi-api', to: '/api-docs', permission: 'system-log.view' },
+        { title: t('nav.integrationChecklist'), icon: 'mdi-clipboard-check-outline', to: '/integration-checklist', permission: 'monitoring.manage' },
         {
           title: t('nav.systemLog'),
           icon: 'mdi-alert-octagon-outline',

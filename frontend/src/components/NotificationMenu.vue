@@ -76,7 +76,21 @@
           @click="markRead(notification)"
         >
           <template #prepend>
-            <v-icon :color="notification.is_read ? 'grey' : 'primary'" icon="mdi-circle-small" />
+            <v-icon
+              v-if="notification.type === 'pod_sos_alert'"
+              color="error"
+              icon="mdi-alert-octagon"
+            />
+
+            <v-icon v-else :color="notification.is_read ? 'grey' : 'primary'" icon="mdi-circle-small" />
+          </template>
+
+          <template v-if="notification.resolved_at" #append>
+            <v-tooltip location="top" :text="t('notifications.resolvedBy', { name: notification.resolved_by, date: formatDateTime(notification.resolved_at) })">
+              <template #activator="{ props: tooltipProps }">
+                <v-icon color="success" icon="mdi-check-circle" size="small" v-bind="tooltipProps" />
+              </template>
+            </v-tooltip>
           </template>
         </v-list-item>
       </v-list>

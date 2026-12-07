@@ -21,6 +21,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
         DB::statement("ALTER TABLE branches MODIFY COLUMN region ENUM('wilayah_1', 'wilayah_2', 'barat', 'timur') NULL COMMENT 'Kelompok wilayah, dipakai fleet_operations & leader_operations'");
         DB::table('branches')->whereIn('region', ['wilayah_1', 'wilayah_2'])->update(['region' => null]);
         DB::statement("ALTER TABLE branches MODIFY COLUMN region ENUM('barat', 'timur') NULL COMMENT 'Kelompok wilayah: barat = Palembang/Jakarta/Surabaya, timur = Banjarmasin/Pontianak/Samarinda/Sulawesi.'");
@@ -28,6 +32,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
         DB::statement("ALTER TABLE branches MODIFY COLUMN region ENUM('wilayah_1', 'wilayah_2', 'barat', 'timur') NULL");
         DB::table('branches')->whereIn('region', ['barat', 'timur'])->update(['region' => null]);
         DB::statement("ALTER TABLE branches MODIFY COLUMN region ENUM('wilayah_1', 'wilayah_2') NULL COMMENT 'Kelompok wilayah untuk verifikasi Fleet Operations: wilayah_1 = SBY/JKT/PLG/BJM/PTK, wilayah_2 = SUL/SMD.'");

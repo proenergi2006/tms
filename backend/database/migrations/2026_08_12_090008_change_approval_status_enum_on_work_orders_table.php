@@ -17,6 +17,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
         DB::statement("ALTER TABLE work_orders MODIFY COLUMN approval_status ENUM('submitted', 'pool_verified', 'bm_verified', 'logistik_verified', 'finance_approved', 'completed', 'rejected') NOT NULL DEFAULT 'submitted'");
 
         DB::table('work_orders')
@@ -28,6 +32,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
         DB::statement("ALTER TABLE work_orders MODIFY COLUMN approval_status ENUM('submitted', 'pool_verified', 'bm_verified', 'logistik_verified', 'finance_approved', 'completed', 'rejected') NOT NULL DEFAULT 'submitted' COMMENT 'State machine approval, lihat Design Document 4.2'");
     }
 };

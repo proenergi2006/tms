@@ -11,6 +11,7 @@ Transport Management System (TMS) — pengganti sistem operasional logistik berb
 4. [Wireframe Document](04-Wireframe.md) — wireframe low-fidelity untuk Web Admin & aplikasi lapangan.
 5. [DB Schema (DDL)](05-DB-Schema.sql) — skema lengkap `tms_db` dalam SQL MySQL, siap dipetakan ke migration Laravel.
 6. [Panduan Pengguna](06-Panduan-Pengguna.md) — tata cara memakai aplikasi per peran, mulai dari login sampai alur kerja harian.
+7. [Integrasi n8n — Ekspor Otomatis Laporan Pengiriman](07-Integrasi-n8n-Ekspor-Pengiriman.md) — rencana/dokumentasi persiapan (belum diimplementasikan) untuk menarik data Pengiriman ke Excel terjadwal via n8n; termasuk prasyarat deploy modul Shipment/OSPOD yang masih belum di-commit.
 
 > **Catatan:** Dokumentasi aplikasi mobile driver (OSPOD/POD, pengganti JAVAZ) **bukan bagian dari repo ini** — proyek tersebut sepenuhnya terpisah (codebase, backend, database sendiri, terintegrasi langsung ke `proenergi`, tanpa sinkronisasi ke TMS). Lihat `Documents/Logistik/POD-Driver/` (PRD, pertanyaan stakeholder, kode backend & mobile).
 

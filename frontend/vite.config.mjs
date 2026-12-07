@@ -47,4 +47,14 @@ export default defineConfig({
   server: {
     port: 3000,
   },
+  // Unit test murni (utils/, stores/) — BUKAN test komponen Vuetify penuh
+  // (butuh mount plugin Vuetify/i18n/router/pinia lengkap, di luar cakupan
+  // pass pertama ini). jsdom dibutuhkan karena beberapa util (mis.
+  // plugins/i18n.js) memanggil localStorage saat modul di-import.
+  // globals TIDAK diaktifkan (describe/it/expect diimpor eksplisit dari
+  // 'vitest' di tiap file test) — supaya tidak perlu sentuh eslint.config.js
+  // untuk menambah env globals baru yang di luar cakupan pass ini.
+  test: {
+    environment: 'jsdom',
+  },
 })

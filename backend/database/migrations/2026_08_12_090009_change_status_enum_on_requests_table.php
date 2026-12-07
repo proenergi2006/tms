@@ -13,6 +13,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
         DB::statement("ALTER TABLE requests MODIFY COLUMN status ENUM('submitted', 'pool_verified', 'bm_verified', 'logistik_verified', 'finance_approved', 'completed', 'rejected') NOT NULL DEFAULT 'submitted'");
 
         DB::table('requests')
@@ -24,6 +28,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
         DB::statement("ALTER TABLE requests MODIFY COLUMN status ENUM('submitted', 'pool_verified', 'bm_verified', 'logistik_verified', 'finance_approved', 'completed', 'rejected') NOT NULL DEFAULT 'submitted'");
     }
 };

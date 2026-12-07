@@ -208,4 +208,22 @@ class SyopNativeAdapter implements SyopDataProviderInterface
         // per armada perlu dikonfirmasi dengan tim SYOP (lihat catatan class).
         return collect();
     }
+
+    public function getInvoiceByDsd(array $idDsd): array
+    {
+        $out = [];
+        foreach (array_chunk(array_values(array_unique(array_map('intval', $idDsd))), 500) as $chunk) {
+            $rows = $this->connection()->table('pro_invoice_admin_detail as d')
+                ->join('pro_invoice_admin as i', 'i.id_invoice', '=', 'd.id_invoice')
+                ->whereIn('d.id_dsd', $chunk)
+                ->whereNotNull('i.tgl_invoice')
+                ->orderBy('i.tgl_invoice')
+                ->get(['d.id_dsd', 'i.no_invoice', 'i.tgl_invoice', 'i.is_lunas']);
+            foreach ($rows as $r) {
+                $out[(int) $r->id_dsd] ??= ['no_invoice' => $r->no_invoice, 'tgl_invoice' => (string) $r->tgl_invoice, 'is_lunas' => $r->is_lunas === '1'];
+            }
+        }
+
+        return $out;
+    }
 }

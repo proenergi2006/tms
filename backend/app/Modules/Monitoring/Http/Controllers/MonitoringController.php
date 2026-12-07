@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Modules\Monitoring\Http\Controllers;
+
+use App\Http\Controllers\Controller;
+use App\Modules\Monitoring\Models\Alert;
+use App\Modules\Monitoring\Services\AlertService;
+use App\Modules\Monitoring\Services\DashboardService;
+use App\Modules\Monitoring\Services\IntercomService;
+use App\Modules\Monitoring\Services\LiveStreamService;
+use Illuminate\Http\Request;
+
+class MonitoringController extends Controller
+{
+    public function __construct(private readonly DashboardService $dashboards, private readonly AlertService $alerts, private readonly LiveStreamService $live) {}
+
+    /** GET /monitoring/intercom?plate= — kemampuan intercom unit + pesan cepat */
+    public function intercomInfo(Request $request, IntercomService $intercom)
+    {
+        $plate = trim((string) $request->query('plate'));
+        abort_if($plate === '', 422, 'Plat wajib diisi.');
+
+        return response()->json(['data' => $intercom->info($request->user(), $plate)]);
+    }
+
+    /** POST /monitoring/intercom/voice {plate, text} — bacakan pesan di speaker kabin */
+    public function intercomVoice(Request $request, IntercomService $intercom)
+    {
+        $d = $request->validate(['plate' => ['required', 'string', 'max:20'], 'text' => ['required', 'string', 'min:3', 'max:120']]);
+        $r = $intercom->voice($request->user(), $d['plate'], $d['text']);
+
+        return response()->json(['data' => $r], $r['result'] === 'failed' ? 502 : ($r['result'] === 'unavailable' ? 422 : 200));
+    }
+
+    /** POST /monitoring/intercom/talk-log {plate, seconds, demo} — catat sesi bicara langsung */
+    public function intercomTalkLog(Request $request, IntercomService $intercom)
+    {
+        $d = $request->validate(['plate' => ['required', 'string', 'max:20'], 'seconds' => ['required', 'integer', 'min:0', 'max:3600'], 'demo' => ['boolean']]);
+        $intercom->logTalk($request->user(), $d['plate'], $d['seconds'], (bool) ($d['demo'] ?? false));
+
+        return response()->json(['message' => 'Tercatat.']);
+    }
+
+    /** GET /monitoring/live-stream?plate=… — alamat siaran langsung kamera unit */
+    public function liveStream(Request $request)
+    {
+        $plate = trim((string) $request->query('plate'));
+        abort_if($plate === '', 422, 'Plat wajib diisi.');
+
+        return response()->json(['data' => $this->live->forPlate($request->user(), $plate)]);
+    }
+
+    private function period(Request $r): string
+    {
+        $p = (string) $r->query('period', now()->format('Y-m'));
+
+        return preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $p) ? $p : now()->format('Y-m');
+    }
+
+    /** GET /dashboards/{pillar}?branch_id&period|date — pillar: monitoring | safety | fleet | customer */
+    public function dashboard(Request $request, string $pillar)
+    {
+        $branch = $this->dashboards->branchFor($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null);
+
+        return response()->json(['branch_id' => $branch, 'data' => match ($pillar) {
+            'monitoring' => $this->dashboards->monitoring($request->user(), $branch),
+            'safety' => $this->dashboards->safety($branch, $request->query('date')),
+            'fleet' => $this->dashboards->fleet($branch, $this->period($request)),
+            'customer' => $this->dashboards->customer($branch, $this->period($request)),
+            default => abort(404),
+        }]);
+    }
+
+    /** GET /alerts?status=open|closed|all&severity&type&per_page */
+    public function alertIndex(Request $request)
+    {
+        $user = $request->user();
+        $q = Alert::query()->with(['acknowledger:id,name', 'handler:id,name'])->orderByRaw("CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")->orderByDesc('occurred_at');
+        if ($user->isBranchScoped()) {
+            $q->where('branch_id', $user->branch_id);
+        } elseif ($request->filled('branch_id')) {
+            $q->where('branch_id', (int) $request->query('branch_id'));
+        }
+        match ($request->query('status', 'open')) {
+            'closed' => $q->where('status', 'CLOSED'),
+            'all' => null,
+            default => $q->where('status', '!=', 'CLOSED'),
+        };
+        foreach (['severity', 'type'] as $f) {
+            if ($request->filled($f)) {
+                $q->where($f, $request->query($f));
+            }
+        }
+        $page = $q->paginate(min(max($request->integer('per_page', 25), 1), 100));
+
+        return response()->json(['data' => $page->items(), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()]]);
+    }
+
+    private function findAlert(Request $request, int $id): Alert
+    {
+        $q = Alert::query();
+        if ($request->user()->isBranchScoped()) {
+            $q->where(fn ($w) => $w->where('branch_id', $request->user()->branch_id)->orWhereNull('branch_id'));
+        }
+
+        return $q->findOrFail($id);
+    }
+
+    public function acknowledge(Request $request, int $id)
+    {
+        return response()->json($this->alerts->acknowledge($this->findAlert($request, $id), $request->user())->refresh());
+    }
+
+    public function handle(Request $request, int $id)
+    {
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
+
+        return response()->json($this->alerts->handle($this->findAlert($request, $id), $request->user(), $data['note'] ?? null)->refresh());
+    }
+
+    public function close(Request $request, int $id)
+    {
+        $data = $request->validate(['resolution' => ['required', 'string', 'max:500']]);
+
+        return response()->json($this->alerts->close($this->findAlert($request, $id), $request->user(), $data['resolution'])->refresh());
+    }
+}

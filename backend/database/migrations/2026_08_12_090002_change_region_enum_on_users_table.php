@@ -12,6 +12,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
         DB::statement("ALTER TABLE users MODIFY COLUMN region ENUM('wilayah_1', 'wilayah_2', 'barat', 'timur') NULL COMMENT 'Wilayah cakupan untuk role fleet_operations & leader_operations'");
         DB::table('users')->whereIn('region', ['wilayah_1', 'wilayah_2'])->update(['region' => null]);
         DB::statement("ALTER TABLE users MODIFY COLUMN region ENUM('barat', 'timur') NULL COMMENT 'Wilayah cakupan untuk role fleet_operations & leader_operations — lihat branches.region.'");
@@ -19,6 +23,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
         DB::statement("ALTER TABLE users MODIFY COLUMN region ENUM('wilayah_1', 'wilayah_2', 'barat', 'timur') NULL");
         DB::table('users')->whereIn('region', ['barat', 'timur'])->update(['region' => null]);
         DB::statement("ALTER TABLE users MODIFY COLUMN region ENUM('wilayah_1', 'wilayah_2') NULL COMMENT 'Wilayah cakupan untuk role fleet_operations — lihat branches.region.'");

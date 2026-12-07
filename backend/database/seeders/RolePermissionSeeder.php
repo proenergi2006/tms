@@ -114,6 +114,25 @@ class RolePermissionSeeder extends Seeder
         // beda (riwayat & bukti pengiriman, bukan posisi live).
         'shipment.view' => ['sa', 'fleet_operations', 'kepala_pool', 'tim_logistik', 'logistik_ho', 'manajemen', 'operational_manager', 'admin_logistik'],
 
+        // Penilaian Driver (BRD Penilaian Driver bab 9). view: ranking, profil,
+        // event; review: Tim Fleet menandai VALID/FALSE ALARM/EXCLUDED;
+        // configure: Logistik Manager (bobot/grade, sinkron, finalisasi skor).
+        'driver-score.view' => ['sa', 'fleet_operations', 'kepala_pool', 'tim_logistik', 'logistik_ho', 'manajemen', 'operational_manager', 'admin_logistik'],
+        'driver-score.review' => ['sa', 'fleet_operations', 'logistik_ho'],
+        'driver-score.configure' => ['sa', 'logistik_ho'],
+
+        // Dashboard Logistik Cabang & Monitoring Center. dashboard.view = lihat 4 dashboard + alert;
+        // alert.handle = acknowledge/tangani/tutup alert; monitoring.manage = geofence, shift,
+        // target & ambang, profil customer; complaint.manage = catat/tutup komplain customer.
+        'dashboard.view' => ['sa', 'fleet_operations', 'kepala_pool', 'tim_logistik', 'logistik_ho', 'manajemen', 'operational_manager', 'admin_logistik'],
+        // camera.live = menonton siaran langsung kamera unit/pengemudi (sensitif; akses dicatat di log).
+        'camera.live' => ['sa', 'fleet_operations', 'kepala_pool', 'tim_logistik', 'logistik_ho', 'operational_manager', 'admin_logistik'],
+        // intercom.talk = bicara/mengirim pesan suara ke speaker kabin unit (dicatat di intercom_logs).
+        'intercom.talk' => ['sa', 'fleet_operations', 'kepala_pool', 'tim_logistik', 'logistik_ho', 'operational_manager', 'admin_logistik'],
+        'alert.handle' => ['sa', 'fleet_operations', 'kepala_pool', 'tim_logistik', 'logistik_ho', 'operational_manager', 'admin_logistik'],
+        'monitoring.manage' => ['sa', 'logistik_ho', 'admin_logistik', 'tim_logistik'],
+        'complaint.manage' => ['sa', 'kepala_pool', 'tim_logistik', 'logistik_ho', 'admin_logistik'],
+
         // Akun login OSPOD (pod_drivers) — TERPISAH dari master-data.view/
         // manage (itu data master Driver TMS sendiri: lisensi/cabang/armada,
         // beda resource). Ini kredensial LOGIN aplikasi driver (No. Telepon +

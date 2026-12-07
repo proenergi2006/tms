@@ -6,8 +6,8 @@ use App\Modules\Fleet\Services\FleetComponentTrackingService;
 use App\Modules\Maintenance\Models\WorkOrder;
 use App\Modules\Maintenance\Models\WorkOrderItem;
 use App\Modules\MasterData\Models\Sparepart;
+use App\Modules\MasterData\Services\StockMovementService;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Logika penambahan item (sparepart/biaya) pada Work Order. Dua method
@@ -25,7 +25,10 @@ use Illuminate\Validation\ValidationException;
  */
 class WorkOrderItemService
 {
-    public function __construct(private readonly FleetComponentTrackingService $componentTracking) {}
+    public function __construct(
+        private readonly FleetComponentTrackingService $componentTracking,
+        private readonly StockMovementService $stockMovements,
+    ) {}
 
     /**
      * @param  array{sparepart_id?: int|null, description: string, qty: float, unit_cost: float}  $itemData
@@ -48,7 +51,7 @@ class WorkOrderItemService
     /**
      * @param  array{sparepart_id?: int|null, description: string, qty: float, unit_cost: float}  $itemData
      */
-    public function addItem(WorkOrder $workOrder, array $itemData): WorkOrderItem
+    public function addItem(WorkOrder $workOrder, array $itemData, ?int $userId = null): WorkOrderItem
     {
         $data = $itemData;
         $data['total_cost'] = $data['qty'] * $data['unit_cost'];
@@ -64,20 +67,22 @@ class WorkOrderItemService
         }
 
         // FR-13: pemakaian sparepart pada Work Order otomatis mengurangi
-        // stok gudang. Dikunci (lockForUpdate) supaya dua item WO paralel
-        // untuk sparepart yang sama tidak balapan menghasilkan stok minus.
-        return DB::transaction(function () use ($workOrder, $data) {
+        // stok gudang, dicatat sebagai mutasi 'out' di riwayat stok
+        // (StockMovementService mengunci baris sparepart supaya dua item WO
+        // paralel untuk sparepart yang sama tidak balapan menghasilkan stok
+        // minus). Item dibuat dulu supaya mutasi bisa menunjuk item-nya.
+        return DB::transaction(function () use ($workOrder, $data, $userId) {
+            $item = $workOrder->items()->create($data);
+
             if (! empty($data['sparepart_id'])) {
-                $sparepart = Sparepart::query()->lockForUpdate()->findOrFail($data['sparepart_id']);
+                $sparepart = Sparepart::query()->findOrFail($data['sparepart_id']);
                 $qtyUsed = (int) round($data['qty']);
 
-                if ($sparepart->stock_qty < $qtyUsed) {
-                    throw ValidationException::withMessages([
-                        'qty' => "Stok {$sparepart->name} tidak mencukupi (tersisa {$sparepart->stock_qty}).",
-                    ]);
-                }
-
-                $sparepart->decrement('stock_qty', $qtyUsed);
+                $this->stockMovements->record(
+                    $sparepart, 'out', -$qtyUsed, $userId,
+                    "Dipakai pada Work Order #{$workOrder->id}: {$data['description']}",
+                    $workOrder->id, $item->id,
+                );
 
                 // Manajemen ban & komponen major lain — baseline umur
                 // komponen di-reset otomatis begitu sparepart kategori
@@ -87,7 +92,7 @@ class WorkOrderItemService
                 }
             }
 
-            return $workOrder->items()->create($data);
+            return $item;
         });
     }
 }

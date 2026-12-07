@@ -20,6 +20,7 @@
     { title: t('notifications.message'), key: 'message', sortable: false },
     { title: t('notifications.type'), key: 'type', sortable: false },
     { title: t('notifications.time'), key: 'created_at', sortable: false },
+    { title: t('notifications.followUp'), key: 'resolve', sortable: false, width: 260 },
   ])
 
   async function load () {
@@ -56,6 +57,30 @@
       await load()
     } finally {
       markingAll.value = false
+    }
+  }
+
+  // Tindak lanjut (resolve) beda dari sekadar "dibaca" — mencatat SIAPA yang
+  // menangani & catatan apa yang dilakukan, lihat NotificationController::resolve.
+  const resolveDialog = ref(false)
+  const resolveTarget = ref(null)
+  const resolveNote = ref('')
+  const resolving = ref(false)
+
+  function openResolveDialog (item) {
+    resolveTarget.value = item
+    resolveNote.value = ''
+    resolveDialog.value = true
+  }
+
+  async function confirmResolve () {
+    resolving.value = true
+    try {
+      const { data } = await notificationsApi.resolve(resolveTarget.value.id, resolveNote.value || null)
+      Object.assign(resolveTarget.value, data.data)
+      resolveDialog.value = false
+    } finally {
+      resolving.value = false
     }
   }
 </script>
@@ -102,13 +127,62 @@
         </template>
 
         <template #item.type="{ item }">
-          <v-chip size="small" variant="tonal">{{ item.type }}</v-chip>
+          <v-chip
+            :color="item.type === 'pod_sos_alert' ? 'error' : undefined"
+            :prepend-icon="item.type === 'pod_sos_alert' ? 'mdi-alert-octagon' : undefined"
+            size="small"
+            :variant="item.type === 'pod_sos_alert' ? 'flat' : 'tonal'"
+          >
+            {{ item.type }}
+          </v-chip>
         </template>
 
         <template #item.created_at="{ item }">
           {{ formatDateTime(item.created_at) }}
         </template>
+
+        <template #item.resolve="{ item }">
+          <div v-if="item.resolved_at">
+            <v-chip color="success" prepend-icon="mdi-check-circle" size="small" variant="tonal">
+              {{ t('notifications.resolvedBy', { name: item.resolved_by, date: formatDateTime(item.resolved_at) }) }}
+            </v-chip>
+
+            <div v-if="item.resolution_note" class="text-caption text-medium-emphasis mt-1">
+              {{ item.resolution_note }}
+            </div>
+          </div>
+
+          <v-btn v-else size="small" variant="outlined" @click="openResolveDialog(item)">
+            {{ t('notifications.markResolved') }}
+          </v-btn>
+        </template>
       </v-data-table-server>
     </v-card>
+
+    <v-dialog v-model="resolveDialog" max-width="480">
+      <v-card>
+        <v-card-title>{{ t('notifications.markResolved') }}</v-card-title>
+
+        <v-card-text>
+          <p class="text-body-2 mb-3">{{ resolveTarget?.message }}</p>
+
+          <v-textarea
+            v-model="resolveNote"
+            auto-grow
+            :label="t('notifications.resolutionNote')"
+            rows="2"
+          />
+        </v-card-text>
+
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="resolveDialog = false">{{ t('common.cancel') }}</v-btn>
+
+          <v-btn color="primary" :loading="resolving" variant="flat" @click="confirmResolve">
+            {{ t('common.save') }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>

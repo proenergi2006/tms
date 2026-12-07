@@ -13,6 +13,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
         DB::statement("ALTER TABLE requests MODIFY COLUMN priority ENUM('darurat', 'tinggi', 'sedang', 'rendah', 'low', 'medium', 'high') NOT NULL DEFAULT 'sedang'");
 
         DB::table('requests')->where('priority', 'darurat')->update(['priority' => 'high']);
@@ -25,6 +29,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::connection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
         DB::statement("ALTER TABLE requests MODIFY COLUMN priority ENUM('darurat', 'tinggi', 'sedang', 'rendah', 'low', 'medium', 'high') NOT NULL DEFAULT 'medium'");
 
         DB::table('requests')->where('priority', 'high')->update(['priority' => 'tinggi']);

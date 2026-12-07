@@ -41,4 +41,31 @@ return [
         'aad' => env('SYOP_SSO_AAD', 'syop-v3-to-v4'),
     ],
 
+    // Integrasi OSPOD (repo terpisah, mobile driver POD) — Fleet Monitoring,
+    // lihat App\Modules\FleetMonitoring\Services\FleetMonitoringService.
+    // API key server-to-server, BUKAN token pengguna — didapat dari sisi
+    // OSPOD (App\Http\Middleware\TmsApiKey, config('services.tms.api_key')
+    // di repo itu).
+    'ospod' => [
+        'base_url' => env('OSPOD_API_BASE_URL'),
+        'tms_api_key' => env('OSPOD_TMS_API_KEY'),
+    ],
+
+    // Endpoint GET /api/v1/ospod/fleet-legal-docs (App\Http\Middleware\OspodApiKey)
+    // — arah KEBALIKAN dari 'ospod' di atas: di sini OSPOD yang memanggil TMS
+    // (untuk menampilkan masa berlaku dokumen legal kendaraan ke driver).
+    // Isi dengan string acak panjang (mis.
+    // `php artisan tinker --execute="echo bin2hex(random_bytes(32));"`) saat
+    // deploy dan berikan ke tim OSPOD sebagai TMS_OSPOD_CONSUMER_API_KEY
+    // mereka. Kosong = endpoint menolak SEMUA request (fail-closed).
+    'ospod_consumer' => [
+        'api_key' => env('OSPOD_CONSUMER_API_KEY'),
+        // Opsional — dipakai untuk rotasi key tanpa downtime, lihat
+        // App\Http\Middleware\OspodApiKey.
+        'previous_api_key' => env('OSPOD_CONSUMER_API_KEY_PREVIOUS'),
+        // Opsional — daftar IP server OSPOD dipisah koma, lapisan tambahan
+        // di luar API key. Kosong = tidak ada pembatasan jaringan.
+        'allowed_ips' => env('OSPOD_CONSUMER_ALLOWED_IPS'),
+    ],
+
 ];

@@ -16,9 +16,12 @@ class Request extends Model
 
     protected $table = 'requests';
 
+    /** Kategori kerusakan terstruktur untuk analisis penyebab WO di dashboard Fleet. */
+    public const FAILURE_CATEGORIES = ['ban', 'rem', 'kelistrikan', 'pompa_valve', 'suspensi', 'mesin', 'bodi', 'lainnya'];
+
     protected $fillable = [
         'request_no', 'type', 'maintenance_nature', 'priority', 'fleet_id',
-        'tar_no', 'diagnosis', 'estimated_days', 'odometer_km', 'trouble_date',
+        'tar_no', 'diagnosis', 'failure_category', 'estimated_days', 'odometer_km', 'trouble_date',
         'suggestion', 'action_taken', 'requested_by', 'description', 'status',
     ];
 

@@ -36,8 +36,12 @@ const STATUS_COLOR = {
   mulai: 'info',
   tiba_terminal: 'info',
   selesai_muat: 'info',
+  mulai_loading: 'info',
   tiba_customer: 'warning',
+  mulai_bongkar: 'warning',
   selesai: 'success',
+  perjalanan_pulang: 'info',
+  sampai_pool: 'success',
   standby: 'default',
 }
 

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Maintenance\Http\Requests;
 
+use App\Modules\Maintenance\Models\Request;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -29,6 +30,7 @@ class UpdateRequestRequest extends FormRequest
             'priority' => ['required', Rule::in(['low', 'medium', 'high'])],
             'fleet_id' => ['nullable', 'exists:fleets,id'],
             'diagnosis' => [Rule::requiredIf($isPerbaikan), 'nullable', 'string'],
+            'failure_category' => ['nullable', Rule::in(Request::FAILURE_CATEGORIES)],
             'description' => ['required', 'string'],
             // No. TAR dibuat sistem (Request::generateTarNo()) dan TIDAK
             // bisa diedit lewat endpoint ini — sengaja tidak divalidasi di

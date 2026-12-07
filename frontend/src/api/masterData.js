@@ -86,6 +86,9 @@ export const sparepartsApi = {
   create: data => api.post('/spareparts', data),
   update: (id, data) => api.put(`/spareparts/${id}`, data),
   remove: id => api.delete(`/spareparts/${id}`),
+  stockMovements: (id, params) => api.get(`/spareparts/${id}/stock-movements`, { params }),
+  // responseType: 'blob' karena responsnya file .xlsx biner (butuh Bearer token, lihat utils/download.js)
+  stockMovementsExport: (id, params) => api.get(`/spareparts/${id}/stock-movements/export`, { params, responseType: 'blob' }),
 }
 
 export const costTypesApi = {
