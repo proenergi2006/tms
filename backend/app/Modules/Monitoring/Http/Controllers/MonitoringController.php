@@ -57,6 +57,12 @@ class MonitoringController extends Controller
         return response()->json(['data' => ['url' => $map->linkFor($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null)]]);
     }
 
+    /** GET /monitoring/cameras — unit berkamera + status online. */
+    public function cameras(Request $request)
+    {
+        return response()->json(['data' => $this->live->cameras($request->user())]);
+    }
+
     private function period(Request $r): string
     {
         $p = (string) $r->query('period', now()->format('Y-m'));

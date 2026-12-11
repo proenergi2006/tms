@@ -6,7 +6,11 @@ use App\Models\User;
 use App\Modules\Fleet\Models\Fleet;
 use App\Modules\Monitoring\Models\TelematicsDevice;
 use App\Modules\Monitoring\Telematics\TelematicsProvider;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Siaran langsung kamera unit (jalan + pengemudi/DMS). TMS tidak menyimpan video:
@@ -60,6 +64,54 @@ class LiveStreamService
             'last_seen_at' => $device?->last_seen_at,
             'streams' => $streams,
         ];
+    }
+
+    /**
+     * Unit yang kameranya didaftarkan di .env, beserta status online dari McEasy.
+     *
+     * @return array<int, array{plate: string, online: bool, last_seen_at: string|null}>
+     */
+    public function cameras(User $user): array
+    {
+        $config = (array) config('telematics.vendors.mceasy');
+        $list = [];
+        foreach (explode(',', (string) ($config['cameras'] ?? '')) as $pair) {
+            [$plate, $imei] = array_pad(array_map('trim', explode('=', $pair, 2)), 2, '');
+            if ($plate === '' || $imei === '') {
+                continue;
+            }
+            if ($user->isBranchScoped() && (int) Fleet::query()->where('plate_number', $plate)->value('branch_id') !== (int) $user->branch_id) {
+                continue;
+            }
+
+            $seen = $this->lastSeen($config, $imei);
+            $list[] = [
+                'plate' => $plate,
+                'online' => $seen !== null && Carbon::parse($seen)->gt(now()->subMinutes(15)),
+                'last_seen_at' => $seen,
+            ];
+        }
+
+        return $list;
+    }
+
+    /** Waktu paket terakhir perangkat menurut McEasy (cache 60 dtk; gagal = null). */
+    private function lastSeen(array $config, string $imei): ?string
+    {
+        if (empty($config['token']) || empty($config['base_url'])) {
+            return null;
+        }
+
+        return Cache::remember("mceasy.last-seen.{$imei}", 60, function () use ($config, $imei) {
+            try {
+                $r = Http::withToken((string) $config['token'])->acceptJson()->timeout(8)
+                    ->get(rtrim((string) $config['base_url'], '/').'/vehicles/'.rawurlencode($imei).'/status');
+
+                return $r->successful() ? (string) $r->json('data.lastPacket') : '';
+            } catch (Throwable) {
+                return '';
+            }
+        }) ?: null;
     }
 
     /**

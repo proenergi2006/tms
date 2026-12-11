@@ -24,6 +24,7 @@ Route::middleware('permission:dashboard.view')->group(function () {
 });
 
 Route::middleware('permission:camera.live')->get('monitoring/live-stream', [MonitoringController::class, 'liveStream']);
+Route::middleware('permission:camera.live')->get('monitoring/cameras', [MonitoringController::class, 'cameras']);
 
 Route::middleware('permission:intercom.talk')->prefix('monitoring/intercom')->group(function () {
     Route::get('/', [MonitoringController::class, 'intercomInfo']);

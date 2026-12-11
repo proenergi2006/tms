@@ -8,6 +8,7 @@ export const logisticsApi = {
   intercomVoice: (plate, text) => api.post('/monitoring/intercom/voice', { plate, text }),
   intercomTalkLog: (plate, seconds, demo) => api.post('/monitoring/intercom/talk-log', { plate, seconds, demo }),
   liveMap: params => api.get('/monitoring/live-map', { params }),
+  cameras: () => api.get('/monitoring/cameras'),
   liveStream: plate => api.get('/monitoring/live-stream', { params: { plate } }),
   alerts: params => api.get('/alerts', { params }),
   ackAlert: id => api.post(`/alerts/${id}/acknowledge`),

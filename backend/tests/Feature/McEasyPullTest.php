@@ -134,6 +134,17 @@ class McEasyPullTest extends TestCase
         $this->assertEqualsWithDelta(-6.2, (float) VehicleState::first()->latitude, 0.0001);
     }
 
+    public function test_camera_list_reports_online_status(): void
+    {
+        config(['telematics.vendors.mceasy.cameras' => 'B 1 TES=867000000000001', 'telematics.vendors.mceasy.token' => 'fake']);
+        Http::fake(['*/vehicles/867000000000001/status' => Http::response(['data' => ['lastPacket' => now()->subMinutes(2)->toIso8601String()]])]);
+
+        $list = app(LiveStreamService::class)->cameras(User::factory()->make(['id' => 1, 'branch_id' => null]));
+
+        $this->assertSame('B 1 TES', $list[0]['plate']);
+        $this->assertTrue($list[0]['online']);
+    }
+
     public function test_pull_does_nothing_without_token(): void
     {
         config(['telematics.vendors.mceasy.token' => null]);

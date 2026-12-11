@@ -3,6 +3,7 @@
   import { useI18n } from 'vue-i18n'
   import { useRouter } from 'vue-router'
   import { logisticsApi } from '@/api/logistics'
+  import CameraPanel from '@/components/CameraPanel.vue'
   import LiveCameraDialog from '@/components/LiveCameraDialog.vue'
   import TowerTile from '@/components/TowerTile.vue'
   import UnitMap from '@/components/UnitMap.vue'
@@ -277,6 +278,8 @@
         :height="tiles.length === 0 ? '60vh' : '320px'"
         :units="data.units"
       />
+
+      <CameraPanel v-if="canCamera" />
 
       <div v-if="data && tiles.length === 0" class="tw-empty">
         <v-icon icon="mdi-truck-check-outline" size="32" />
