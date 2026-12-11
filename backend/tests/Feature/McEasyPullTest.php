@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\DriverScoring\Models\DriverScoreEvent;
+use App\Modules\DriverScoring\Services\DriverScoringService;
 use App\Modules\Fleet\Models\Fleet;
 use App\Modules\MasterData\Models\Branch;
 use App\Modules\Monitoring\Models\Alert;
@@ -87,6 +89,29 @@ class McEasyPullTest extends TestCase
 
         $this->assertSame(7, $attribution->resolve('B 1 TES', now(), 7)['driver_id']);
         $this->assertNull($attribution->resolve('B 2 TES', now())['driver_id']);
+    }
+
+    public function test_backfill_adds_old_events_for_review_without_auto_validating(): void
+    {
+        config(['telematics.default_drivers' => null, 'telematics.vendors.mceasy.token' => 'fake', 'services.ospod.base_url' => null]);
+        Http::fake(['vsms-v2-public.mceasy.com/*' => Http::response(['metadata' => ['total_page' => 1], 'data' => ['paginated_result' => []]])]);
+        $old = now()->subDays(8);
+        app(TelematicsIngestService::class)->handleBatch('mceasy', [
+            ['kind' => 'event', 'id' => 'old1', 'plate' => 'B 1 TES', 'code' => 'dms_fatigue_l2', 'time' => $old->toIso8601String()],
+        ]);
+        $this->assertSame(0, DriverScoreEvent::count()); // belum ada driver
+
+        config(['telematics.default_drivers' => 'B 1 TES=2586']);
+        $from = now()->subDays(10)->toDateString();
+        $this->artisan('telematics:backfill-scores', ['plate' => 'B 1 TES', '--from' => $from])->assertSuccessful();
+        $this->artisan('telematics:backfill-scores', ['plate' => 'B 1 TES', '--from' => $from])->assertSuccessful();
+        app(DriverScoringService::class)->applyAutoValidation();
+
+        $this->assertSame(1, DriverScoreEvent::count());
+        $this->assertSame(DriverScoreEvent::NEW, DriverScoreEvent::first()->review_status);
+        $this->assertSame(2586, (int) Alert::first()->syop_driver_id);
+        // Rentang > 7 hari dipecah jadi beberapa permintaan.
+        $this->assertGreaterThanOrEqual(4, Http::recorded()->count());
     }
 
     public function test_pull_does_nothing_without_token(): void

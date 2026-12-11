@@ -154,47 +154,60 @@ class McEasyProvider extends CanonicalProvider
             return [];
         }
 
-        // McEasy meminta waktu dalam UTC+07 dan membatasi rentang 168 jam. Dimundurkan 8 jam supaya
-        // data yang terlambat terkirim (unit sempat offline) tetap tertangkap.
+        // McEasy meminta waktu dalam UTC+07 dan membatasi rentang 168 jam per permintaan, jadi
+        // rentang panjang dipecah. Dimundurkan 8 jam supaya data yang terlambat terkirim tetap tertangkap.
         $end = now()->setTimezone('Asia/Jakarta')->addHour();
-        $start = $since->copy()->setTimezone('Asia/Jakarta')->subHours(8)->max($end->copy()->subHours(167));
+        $start = $since->copy()->setTimezone('Asia/Jakarta')->subHours(8)->max($end->copy()->subDays(92));
 
         $items = [];
-        foreach (array_chunk($this->plates(), 10) as $plates) {
-            // Unit berkamera terdaftar dua kali di McEasy: "B 1 XX" (GPS) dan "B 1 XX - CAM".
-            $plateQuery = collect($plates)->flatMap(fn (string $p) => [$p, "{$p} - CAM"])
-                ->map(fn (string $p) => 'licensePlate='.rawurlencode($p))->implode('&');
-            $page = 1;
+        for ($from = $start; $from->lt($end); $from = $to) {
+            $to = $from->copy()->addHours(167)->min($end);
 
-            do {
-                $query = $plateQuery.'&'.http_build_query([
-                    'startDate' => $start->format('Y-m-d\TH:i:s.000\Z'),
-                    'endDate' => $end->format('Y-m-d\TH:i:s.000\Z'),
-                    'limit' => 100,
-                    'page' => $page,
-                ]);
-
-                try {
-                    $response = Http::withToken($token)->acceptJson()->timeout(30)->get("{$base}/notifications?{$query}");
-                } catch (Throwable $e) {
-                    Log::warning('McEasy: gagal menghubungi API.', ['exception' => $e->getMessage()]);
-
-                    return $items;
-                }
-
-                if (! $response->successful()) {
-                    Log::warning('McEasy: API merespons non-2xx.', ['status' => $response->status(), 'message' => $response->json('message'), 'plates' => $plates]);
-
-                    break;
-                }
-
-                foreach ($response->json('data.paginated_result') ?? [] as $row) {
-                    if ($item = $this->fromNotification($row)) {
-                        $items[] = $item;
-                    }
-                }
-            } while ($page++ < min((int) $response->json('metadata.total_page', 1), 100));
+            foreach (array_chunk($this->plates(), 10) as $plates) {
+                array_push($items, ...$this->fetchNotifications($base, $token, $plates, $from, $to));
+            }
         }
+
+        return $items;
+    }
+
+    /** @param array<int, string> $plates @return array<int, array<string, mixed>> */
+    private function fetchNotifications(string $base, string $token, array $plates, Carbon $from, Carbon $to): array
+    {
+        // Unit berkamera terdaftar dua kali di McEasy: "B 1 XX" (GPS) dan "B 1 XX - CAM".
+        $plateQuery = collect($plates)->flatMap(fn (string $p) => [$p, "{$p} - CAM"])
+            ->map(fn (string $p) => 'licensePlate='.rawurlencode($p))->implode('&');
+        $items = [];
+        $page = 1;
+
+        do {
+            $query = $plateQuery.'&'.http_build_query([
+                'startDate' => $from->format('Y-m-d\\TH:i:s.000\\Z'),
+                'endDate' => $to->format('Y-m-d\\TH:i:s.000\\Z'),
+                'limit' => 100,
+                'page' => $page,
+            ]);
+
+            try {
+                $response = Http::withToken($token)->acceptJson()->timeout(30)->get("{$base}/notifications?{$query}");
+            } catch (Throwable $e) {
+                Log::warning('McEasy: gagal menghubungi API.', ['exception' => $e->getMessage()]);
+
+                return $items;
+            }
+
+            if (! $response->successful()) {
+                Log::warning('McEasy: API merespons non-2xx.', ['status' => $response->status(), 'message' => $response->json('message'), 'plates' => $plates]);
+
+                break;
+            }
+
+            foreach ($response->json('data.paginated_result') ?? [] as $row) {
+                if ($item = $this->fromNotification($row)) {
+                    $items[] = $item;
+                }
+            }
+        } while ($page++ < min((int) $response->json('metadata.total_page', 1), 100));
 
         return $items;
     }

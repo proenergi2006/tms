@@ -206,7 +206,9 @@ class DriverScoringService
     {
         $days = (int) ($this->settingsFor(now())['auto_valid_days'] ?? 3);
         $events = DriverScoreEvent::query()->where('review_status', DriverScoreEvent::NEW)->where('level', '>=', 2)
-            ->where('occurred_at', '<=', now()->subDays($days))->get();
+            ->where('occurred_at', '<=', now()->subDays($days))->get()
+            // Event susulan (telematics:backfill-scores) selalu menunggu review manusia.
+            ->reject(fn (DriverScoreEvent $e) => ! empty($e->detail['backfill']));
 
         foreach ($events as $event) {
             $event->update(['review_status' => DriverScoreEvent::VALID, 'review_note' => "Otomatis valid: belum direview > {$days} hari (BR-04)", 'reviewed_at' => now()]);
