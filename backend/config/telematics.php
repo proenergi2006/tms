@@ -62,6 +62,9 @@ return [
     // sesi login, dan SPJ aktif tidak menunjukkan siapa pengemudinya.
     'default_drivers' => env('TELEMATICS_DEFAULT_DRIVERS'),
 
+    // true = peta monitoring memakai lokasi HP driver (PWA) untuk unit yang tidak punya data GPS.
+    'map_phone_location' => (bool) env('TMS_MAP_PHONE_LOCATION', false),
+
     // Stream contoh publik, HANYA dipakai saat mode simulasi menyala dan vendor belum terhubung.
     'demo_stream_url' => env('TELEMATICS_DEMO_STREAM_URL', 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'),
 

@@ -446,10 +446,12 @@ class DashboardService
             $fact = $activeFacts[$f->plate_number] ?? null;
             $key = $inMaintenance ? 'maintenance' : ($p ? ($phaseOf[$p['status']] ?? 'jalan') : ($fact ? $this->factPhase($fact) : (($s && $s->idle_since) ? 'idle' : 'standby')));
             $phase[$key]++;
-            $lat = $s?->latitude ?? ($p['latitude'] ?? null);
-            $lng = $s?->longitude ?? ($p['longitude'] ?? null);
+            // Lokasi HP driver (PWA) hanya jadi cadangan bila diaktifkan; default peta memakai GPS perangkat saja.
+            $phone = config('telematics.map_phone_location') ? $p : null;
+            $lat = $s?->latitude ?? ($phone['latitude'] ?? null);
+            $lng = $s?->longitude ?? ($phone['longitude'] ?? null);
             if ($lat !== null && $lng !== null) {
-                $units[] = ['plate' => $f->plate_number, 'lat' => (float) $lat, 'lng' => (float) $lng, 'phase' => $key, 'driver' => $p['driver']['nama'] ?? null, 'speed' => $s?->speed_kmh ?? ($p['current_speed_kmh'] ?? null), 'source' => $s ? 'gps' : 'driver'];
+                $units[] = ['plate' => $f->plate_number, 'lat' => (float) $lat, 'lng' => (float) $lng, 'phase' => $key, 'driver' => $p['driver']['nama'] ?? null, 'speed' => $s?->speed_kmh ?? ($phone['current_speed_kmh'] ?? null), 'source' => $s ? 'gps' : 'driver'];
             }
         }
 
