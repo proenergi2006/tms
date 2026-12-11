@@ -1,4 +1,5 @@
 <script setup>
+  import { useAuthStore } from '@/stores/auth'
   import { computed, ref } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { notificationsApi } from '@/api/assets'
@@ -20,8 +21,10 @@
     { title: t('notifications.message'), key: 'message', sortable: false },
     { title: t('notifications.type'), key: 'type', sortable: false },
     { title: t('notifications.time'), key: 'created_at', sortable: false },
-    { title: t('notifications.followUp'), key: 'resolve', sortable: false, width: 260 },
+    ...(auth.hasPermission('notification.resolve') ? [{ title: t('notifications.followUp'), key: 'resolve', sortable: false, width: 260 }] : []),
   ])
+
+  const auth = useAuthStore()
 
   async function load () {
     loading.value = true

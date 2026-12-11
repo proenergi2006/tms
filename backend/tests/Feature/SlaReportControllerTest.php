@@ -27,7 +27,7 @@ class SlaReportControllerTest extends TestCase
         $role = Role::create(['name' => $roleName]);
 
         if ($withPermission) {
-            $permission = Permission::firstOrCreate(['name' => 'report.view']);
+            $permission = Permission::firstOrCreate(['name' => 'logistics-report.view']);
             $role->permissions()->attach($permission);
         }
 

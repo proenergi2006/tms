@@ -4,6 +4,7 @@
   import { useRoute, useRouter } from 'vue-router'
   import { requestsApi } from '@/api/maintenance'
   import { fleetsApi, mechanicsApi, sparepartsApi, vendorsApi } from '@/api/masterData'
+  import { useAuthStore } from '@/stores/auth'
   import { useSidebarCountsStore } from '@/stores/sidebarCounts'
   import { formatCurrency } from '@/utils/format'
 
@@ -22,6 +23,7 @@
   const route = useRoute()
   const router = useRouter()
   const sidebarCounts = useSidebarCountsStore()
+  const auth = useAuthStore()
   const { t, tm } = useI18n()
 
   const failureItems = computed(() => ['ban', 'rem', 'kelistrikan', 'pompa_valve', 'suspensi', 'mesin', 'bodi', 'lainnya'].map(v => ({ value: v, title: t(`requests.failure.${v}`) })))
@@ -344,7 +346,7 @@
         </v-card>
 
         <v-select
-          v-if="perbaikanRequired"
+          v-if="perbaikanRequired && auth.hasPermission('dashboard.view')"
           v-model="form.failure_category"
           clearable
           :items="failureItems"

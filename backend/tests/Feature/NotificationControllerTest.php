@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Notification;
 use App\Models\User;
+use App\Modules\MasterData\Models\Permission;
 use App\Modules\MasterData\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -21,6 +22,7 @@ class NotificationControllerTest extends TestCase
     private function actingAsUser(): User
     {
         $role = Role::create(['name' => 'tim_logistik']);
+        $role->permissions()->attach(Permission::firstOrCreate(['name' => 'notification.resolve']));
         $user = User::factory()->create(['role_id' => $role->id]);
         $this->actingAs($user, 'sanctum');
 

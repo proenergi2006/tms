@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Mail\AppNotificationMail;
 use App\Models\Notification;
 use App\Models\User;
+use App\Support\NewModuleAccess;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -52,7 +53,12 @@ class NotificationService
     ): int {
         $sent = 0;
 
-        $this->usersForRole($roleName, $branchId)->each(function (User $user) use ($type, $message, $dedupNeedle, $withinDays, &$sent) {
+        // Notifikasi modul baru (pod_*) dialihkan ke IT selama modulnya masih dibatasi.
+        $users = NewModuleAccess::restricted() && str_starts_with($type, 'pod_')
+            ? User::query()->whereHas('role', fn ($q) => $q->whereIn('name', NewModuleAccess::IT_ROLES))->get()
+            : $this->usersForRole($roleName, $branchId);
+
+        $users->each(function (User $user) use ($type, $message, $dedupNeedle, $withinDays, &$sent) {
             if ($this->alreadyNotifiedRecently($user, $type, $dedupNeedle, $withinDays)) {
                 return;
             }

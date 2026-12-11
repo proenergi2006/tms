@@ -44,9 +44,9 @@ Route::apiResource('branches', BranchController::class)->only(['store', 'update'
 Route::apiResource('spareparts', SparepartController::class)->only(['index', 'show'])->middleware('permission:master-data.view');
 Route::apiResource('spareparts', SparepartController::class)->only(['store', 'update', 'destroy'])->middleware('permission:sparepart.manage');
 
-// Riwayat stok (kartu stok) per sparepart — baca saja, jadi master-data.view.
-Route::get('spareparts/{sparepart}/stock-movements', [SparepartController::class, 'stockMovements'])->middleware('permission:master-data.view');
-Route::get('spareparts/{sparepart}/stock-movements/export', [SparepartController::class, 'exportStockMovements'])->middleware('permission:master-data.view');
+// Riwayat stok (kartu stok) per sparepart — baca saja, role-nya sama dengan master-data.view.
+Route::get('spareparts/{sparepart}/stock-movements', [SparepartController::class, 'stockMovements'])->middleware('permission:stock-history.view');
+Route::get('spareparts/{sparepart}/stock-movements/export', [SparepartController::class, 'exportStockMovements'])->middleware('permission:stock-history.view');
 
 Route::post('drivers/sync-syop', [DriverController::class, 'syncFromSyop'])->middleware('permission:master-data.manage');
 Route::post('fleets/sync-syop', [FleetController::class, 'syncFromSyop'])->middleware('permission:master-data.manage');

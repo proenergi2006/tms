@@ -26,7 +26,7 @@ class StockMovementTest extends TestCase
     private function actingAsRole(string $roleName, ?Branch $branch = null): User
     {
         $role = Role::create(['name' => $roleName]);
-        foreach (['master-data.view', 'sparepart.manage'] as $name) {
+        foreach (['master-data.view', 'sparepart.manage', 'stock-history.view'] as $name) {
             $role->permissions()->attach(Permission::firstOrCreate(['name' => $name]));
         }
         $user = User::factory()->create(['role_id' => $role->id, 'branch_id' => $branch?->id]);

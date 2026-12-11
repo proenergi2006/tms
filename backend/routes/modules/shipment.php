@@ -22,10 +22,11 @@ Route::middleware('permission:shipment.view')->group(function () {
     Route::get('shipments/{id}/media', [ShipmentController::class, 'media']);
 });
 
-// permission:report.view (BUKAN shipment.view) — konsisten dengan laporan
+// permission:logistics-report.view (BUKAN shipment.view) — role-nya sama dengan report.view,
+// dipisah supaya bisa dibatasi sendiri. Konsisten dengan laporan
 // lain (lihat routes/modules/fleet.php, reports/fleet-profitability), ini
 // laporan agregat/manajerial, beda kelas akses dari daftar shipment mentah.
-Route::middleware('permission:report.view')->group(function () {
+Route::middleware('permission:logistics-report.view')->group(function () {
     Route::get('reports/fuel-losses', [FuelLossReportController::class, 'index']);
     Route::get('reports/fuel-losses/export', [FuelLossReportController::class, 'export']);
     Route::get('reports/sla', [SlaReportController::class, 'index']);

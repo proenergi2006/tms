@@ -61,7 +61,7 @@ class DevAuthController extends Controller
                     // Dipakai frontend hanya untuk gating tampilan (sembunyikan
                     // menu/aksi yang jelas tidak relevan) — otorisasi sungguhan
                     // tetap di backend lewat middleware permission:*.
-                    'permissions' => $user->role?->permissions->pluck('name') ?? [],
+                    'permissions' => $user->permissionNames(),
                 ],
             ],
         ]);

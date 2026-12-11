@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Modules\AssetRegistry\Models\AssetRegistry;
 use App\Modules\MasterData\Models\Branch;
 use App\Modules\MasterData\Models\Role;
+use App\Support\NewModuleAccess;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -91,11 +92,34 @@ class User extends Authenticatable
      */
     public function hasPermission(string $permission): bool
     {
+        if (NewModuleAccess::restricted() && in_array($permission, NewModuleAccess::PERMISSIONS, true)) {
+            return in_array($this->role?->name, NewModuleAccess::IT_ROLES, true);
+        }
+
         if (! $this->relationLoaded('role') || ! $this->role?->relationLoaded('permissions')) {
             $this->loadMissing('role.permissions');
         }
 
         return $this->role?->permissions->contains('name', $permission) ?? false;
+    }
+
+    /**
+     * Daftar permission efektif untuk dikirim ke frontend saat login.
+     *
+     * @return list<string>
+     */
+    public function permissionNames(): array
+    {
+        $this->loadMissing('role.permissions');
+
+        return collect($this->role?->permissions->pluck('name'))
+            ->merge(NewModuleAccess::restricted() ? NewModuleAccess::PERMISSIONS : [])
+            ->unique()
+            ->filter(fn (string $name) => ! NewModuleAccess::restricted()
+                || ! in_array($name, NewModuleAccess::PERMISSIONS, true)
+                || $this->hasPermission($name))
+            ->values()
+            ->all();
     }
 
     /**

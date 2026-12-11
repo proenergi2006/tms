@@ -57,7 +57,7 @@ class AuthController extends Controller
                     'email' => $user->email,
                     'role' => $user->role ? ['id' => $user->role->id, 'name' => $user->role->name] : null,
                     'branch' => $user->branch ? ['id' => $user->branch->id, 'name' => $user->branch->name] : null,
-                    'permissions' => $user->role?->permissions->pluck('name') ?? [],
+                    'permissions' => $user->permissionNames(),
                 ],
             ],
         ]);

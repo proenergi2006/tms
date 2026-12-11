@@ -147,6 +147,12 @@ class RolePermissionSeeder extends Seeder
         'pod-account.view' => ['sa', 'fleet_operations', 'kepala_pool', 'tim_logistik', 'logistik_ho', 'admin_it_ga', 'manajemen', 'operational_manager'],
         'pod-account.manage' => ['admin_it_ga', 'tim_logistik'],
 
+        // Modul baru: dipisah dari permission lama supaya bisa dibatasi ke IT
+        // sementara waktu (lihat App\Support\NewModuleAccess).
+        'logistics-report.view' => ['fleet_operations', 'tim_logistik', 'logistik_ho', 'manajemen', 'operational_manager', 'admin_logistik'],
+        'stock-history.view' => ['sa', 'fleet_operations', 'kepala_pool', 'tim_logistik', 'logistik_ho', 'admin_it_ga', 'manajemen', 'operational_manager', 'admin_logistik'],
+        'notification.resolve' => ['sa', 'fleet_operations', 'kepala_pool', 'tim_logistik', 'logistik_ho', 'admin_it_ga', 'manajemen', 'operational_manager', 'admin_logistik'],
+
         // Asset Registry
         'asset.view' => ['admin_it_ga', 'manajemen', 'operational_manager'],
         'asset.manage' => ['admin_it_ga'],

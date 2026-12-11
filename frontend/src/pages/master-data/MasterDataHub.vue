@@ -149,7 +149,7 @@
         { key: 'status', label: t('common.status'), type: 'select', options: sparepartStatusOptions.value, editOnly: true },
         // Alasan perubahan stok manual — dikirim bersama stock_qty dan masuk
         // ke catatan mutasi 'adjustment' di Riwayat Stok (bukan kolom sparepart).
-        { key: 'stock_note', label: t('masterData.stockNote'), type: 'text', editOnly: true, noDetail: true },
+        ...(auth.hasPermission('stock-history.view') ? [{ key: 'stock_note', label: t('masterData.stockNote'), type: 'text', editOnly: true, noDetail: true }] : []),
       ],
     },
     {
@@ -532,7 +532,7 @@
           <v-btn icon="mdi-eye-outline" size="small" variant="text" @click="openDetail(item)" />
 
           <v-btn
-            v-if="activeTab().value === 'spareparts'"
+            v-if="activeTab().value === 'spareparts' && auth.hasPermission('stock-history.view')"
             icon="mdi-history"
             size="small"
             :title="t('masterData.stockHistory')"

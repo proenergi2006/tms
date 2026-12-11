@@ -15,4 +15,4 @@ Route::apiResource('assets', AssetController::class)->only(['store', 'update', '
 Route::get('notifications', [NotificationController::class, 'index']);
 Route::patch('notifications/read-all', [NotificationController::class, 'markAllRead']);
 Route::patch('notifications/{notification}/read', [NotificationController::class, 'markRead']);
-Route::patch('notifications/{notification}/resolve', [NotificationController::class, 'resolve']);
+Route::patch('notifications/{notification}/resolve', [NotificationController::class, 'resolve'])->middleware('permission:notification.resolve');

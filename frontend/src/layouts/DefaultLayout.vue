@@ -105,8 +105,8 @@
       heading: t('nav.groupReports'),
       items: [
         { title: t('nav.reports'), icon: 'mdi-chart-line', to: '/reports/fleet-profitability', permission: 'report.view' },
-        { title: t('nav.fuelLossReport'), icon: 'mdi-gas-station-outline', to: '/reports/fuel-losses', permission: 'report.view' },
-        { title: t('nav.slaReport'), icon: 'mdi-clock-alert-outline', to: '/reports/sla', permission: 'report.view' },
+        { title: t('nav.fuelLossReport'), icon: 'mdi-gas-station-outline', to: '/reports/fuel-losses', permission: 'logistics-report.view' },
+        { title: t('nav.slaReport'), icon: 'mdi-clock-alert-outline', to: '/reports/sla', permission: 'logistics-report.view' },
         { title: t('nav.managementOverview'), icon: 'mdi-view-dashboard-outline', to: '/reports/management-overview', permission: 'report.view' },
       ],
     },
