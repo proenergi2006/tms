@@ -48,7 +48,8 @@ class TelematicsIngestService
                 ['vendor' => $vendor, 'external_id' => $kind.':'.$id],
                 ['kind' => $kind, 'payload' => $item, 'received_at' => now()],
             );
-            if (! $raw->wasRecentlyCreated) {
+            // Item yang sebelumnya gagal diproses dicoba lagi; yang sudah berhasil dilewati.
+            if (! $raw->wasRecentlyCreated && $raw->error === null) {
                 $result['duplicates']++;
 
                 continue;
@@ -56,7 +57,7 @@ class TelematicsIngestService
 
             try {
                 $this->process($vendor, $kind, $item);
-                $raw->update(['processed_at' => now()]);
+                $raw->update(['processed_at' => now(), 'error' => null]);
                 $result['received']++;
             } catch (Throwable $e) {
                 $raw->update(['error' => mb_substr($e->getMessage(), 0, 290)]);

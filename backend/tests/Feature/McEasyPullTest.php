@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Modules\Fleet\Models\Fleet;
 use App\Modules\MasterData\Models\Branch;
 use App\Modules\Monitoring\Models\Alert;
+use App\Modules\Monitoring\Models\TelematicsRawEvent;
+use App\Modules\Monitoring\Services\TelematicsIngestService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -36,6 +38,22 @@ class McEasyPullTest extends TestCase
         $this->assertSame('B 1 TES', Alert::first()->plate);
         Http::assertSent(fn ($r) => str_contains($r->url(), 'licensePlate=B%201%20TES&licensePlate=B%201%20TES%20-%20CAM')
             && $r->hasHeader('Authorization', 'Bearer fake'));
+    }
+
+    public function test_failed_item_is_retried_on_next_delivery(): void
+    {
+        config(['services.ospod.base_url' => null]);
+        $ingest = app(TelematicsIngestService::class);
+        $item = ['kind' => 'event', 'id' => 'a1', 'plate' => 'B 1 TES', 'code' => 'tidak_dikenal', 'time' => now()->toIso8601String()];
+        $this->assertSame(1, $ingest->handleBatch('mceasy', [$item])['failed']);
+
+        $item['code'] = 'dms_fatigue_l2';
+        TelematicsRawEvent::query()->update(['payload' => $item]);
+
+        $this->assertSame(1, $ingest->handleBatch('mceasy', [$item])['received']);
+        $this->assertSame(1, $ingest->handleBatch('mceasy', [$item])['duplicates']);
+        $this->assertNull(TelematicsRawEvent::first()->error);
+        $this->assertSame(1, Alert::count());
     }
 
     public function test_pull_does_nothing_without_token(): void
