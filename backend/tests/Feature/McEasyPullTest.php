@@ -11,6 +11,7 @@ use App\Modules\Monitoring\Models\Alert;
 use App\Modules\Monitoring\Models\TelematicsDevice;
 use App\Modules\Monitoring\Services\LiveStreamService;
 use App\Modules\Monitoring\Models\TelematicsRawEvent;
+use App\Modules\Monitoring\Models\VehicleState;
 use App\Modules\Monitoring\Services\DriverAttributionService;
 use App\Modules\Monitoring\Services\TelematicsIngestService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -112,6 +113,25 @@ class McEasyPullTest extends TestCase
         $this->assertSame(2586, (int) Alert::first()->syop_driver_id);
         // Rentang > 7 hari dipecah jadi beberapa permintaan.
         $this->assertGreaterThanOrEqual(4, Http::recorded()->count());
+    }
+
+    public function test_pull_saves_latest_position_per_unit(): void
+    {
+        config(['telematics.vendors.mceasy.token' => 'fake', 'telematics.vendors.mceasy.plates' => 'B 1 TES', 'services.ospod.base_url' => null]);
+        $status = fn (string $plate, int $minutesAgo, float $lat) => [
+            'licensePlate' => $plate, 'lastPacket' => now()->subMinutes($minutesAgo)->utc()->format('Y-m-d\TH:i:s.000\Z'),
+            'latitude' => $lat, 'longitude' => 106.9, 'speed' => 40, 'direction' => 90, 'engineOn' => true,
+        ];
+        Http::fake([
+            '*/vehicles/statuses' => Http::response(['data' => [$status('B 1 TES', 10, -6.1), $status('B 1 TES - CAM', 1, -6.2), $status('B 9 LAIN', 1, -7.0)]]),
+            '*/notifications*' => Http::response(['metadata' => ['total_page' => 1], 'data' => ['paginated_result' => []]]),
+        ]);
+
+        $this->artisan('telematics:pull mceasy')->assertSuccessful();
+
+        $this->assertSame(1, VehicleState::count());
+        $this->assertSame('B 1 TES', VehicleState::first()->plate);
+        $this->assertEqualsWithDelta(-6.2, (float) VehicleState::first()->latitude, 0.0001);
     }
 
     public function test_pull_does_nothing_without_token(): void

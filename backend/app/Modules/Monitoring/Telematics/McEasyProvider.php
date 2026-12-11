@@ -134,10 +134,11 @@ class McEasyProvider extends CanonicalProvider
 
     /**
      * alertCode REST (GET /notifications/alert-codes) → kode kanonik. BEDA penomoran dengan event_id webhook.
-     * Kode yang tidak ada di sini diabaikan.
+     * Kode yang tidak ada di sini diabaikan. 15 (idle) sengaja tidak dipakai: idle dihitung
+     * TMS dari posisi + status mesin (VehicleStateService), supaya tidak tercatat dua kali.
      */
     public const ALERT_CODES = [
-        8 => 'overspeed', 11 => 'sos', 15 => 'idle_long',
+        8 => 'overspeed', 11 => 'sos',
         23 => 'harsh_braking', 24 => 'harsh_acceleration', 25 => 'harsh_cornering',
         50 => 'dms_fatigue_l1', 51 => 'dms_fatigue_l2', 52 => 'dms_distraction', 53 => 'dms_yawn',
         54 => 'dms_smoking', 55 => 'dms_phone', 56 => 'dms_distraction', 110 => 'dms_seatbelt',
@@ -145,7 +146,7 @@ class McEasyProvider extends CanonicalProvider
         90 => 'adas_forward_collision', 91 => 'adas_headway', 92 => 'adas_lane_departure',
     ];
 
-    /** Tarik GET /notifications. Item yang sudah pernah masuk dibuang oleh dedupe di TelematicsIngestService. */
+    /** Tarik posisi terkini dan GET /notifications. Item yang sudah pernah masuk dibuang oleh dedupe di TelematicsIngestService. */
     public function pull(Carbon $since): array
     {
         $base = rtrim((string) ($this->config['base_url'] ?? ''), '/');
@@ -159,7 +160,7 @@ class McEasyProvider extends CanonicalProvider
         $end = now()->setTimezone('Asia/Jakarta')->addHour();
         $start = $since->copy()->setTimezone('Asia/Jakarta')->subHours(8)->max($end->copy()->subDays(92));
 
-        $items = [];
+        $items = $this->fetchPositions($base, $token);
         for ($from = $start; $from->lt($end); $from = $to) {
             $to = $from->copy()->addHours(167)->min($end);
 
@@ -169,6 +170,64 @@ class McEasyProvider extends CanonicalProvider
         }
 
         return $items;
+    }
+
+    /**
+     * Posisi terkini semua unit (GET /vehicles/statuses), disaring ke plat yang dipantau.
+     * Bila unit punya dua perangkat (GPS dan "- CAM"), dipakai data yang paling baru.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function fetchPositions(string $base, string $token): array
+    {
+        try {
+            $response = Http::withToken($token)->acceptJson()->timeout(30)->get("{$base}/vehicles/statuses");
+        } catch (Throwable $e) {
+            Log::warning('McEasy: gagal mengambil posisi.', ['exception' => $e->getMessage()]);
+
+            return [];
+        }
+
+        if (! $response->successful()) {
+            Log::warning('McEasy: API posisi merespons non-2xx.', ['status' => $response->status(), 'message' => $response->json('message')]);
+
+            return [];
+        }
+
+        $wanted = array_flip($this->plates());
+        $latest = [];
+        foreach ((array) $response->json('data') as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $plate = preg_replace('/\s*-\s*CAM$/i', '', (string) $this->str($row['licensePlate'] ?? null));
+            $time = $this->time($row['lastPacket'] ?? null);
+            $lat = $this->num($row['latitude'] ?? null);
+            $lng = $this->num($row['longitude'] ?? null);
+            if (! isset($wanted[$plate]) || $time === null || ! $lat || ! $lng) {
+                continue;
+            }
+
+            $at = Carbon::parse($time);
+            if (isset($latest[$plate]) && $at->lte(Carbon::parse($latest[$plate]['time']))) {
+                continue;
+            }
+
+            $heading = $this->num($row['direction'] ?? null);
+            $latest[$plate] = array_filter([
+                'kind' => 'position',
+                'id' => 'mcp-'.substr(sha1("{$plate}|{$row['lastPacket']}"), 0, 24),
+                'plate' => $plate,
+                'time' => $at->setTimezone(config('app.timezone'))->toIso8601String(),
+                'lat' => $lat,
+                'lng' => $lng,
+                'speed' => $this->num($row['speed'] ?? null),
+                'heading' => $heading !== null ? (int) $heading : null,
+                'ignition' => isset($row['engineOn']) ? (bool) $row['engineOn'] : null,
+            ], fn ($v) => $v !== null);
+        }
+
+        return array_values($latest);
     }
 
     /** @param array<int, string> $plates @return array<int, array<string, mixed>> */
