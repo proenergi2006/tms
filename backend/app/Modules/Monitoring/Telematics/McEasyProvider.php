@@ -2,8 +2,11 @@
 
 namespace App\Modules\Monitoring\Telematics;
 
+use App\Modules\Fleet\Models\Fleet;
 use App\Modules\Monitoring\Models\TelematicsDevice;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
@@ -129,10 +132,113 @@ class McEasyProvider extends CanonicalProvider
         ], fn ($v) => $v !== null)];
     }
 
-    /** Pull REST belum diimplementasi: skema respons McEasy belum terverifikasi (dirender dinamis di portal). */
+    /**
+     * alertCode REST (GET /notifications/alert-codes) → kode kanonik. BEDA penomoran dengan event_id webhook.
+     * Kode yang tidak ada di sini diabaikan.
+     */
+    public const ALERT_CODES = [
+        8 => 'overspeed', 11 => 'sos', 15 => 'idle_long',
+        23 => 'harsh_braking', 24 => 'harsh_acceleration', 25 => 'harsh_cornering',
+        50 => 'dms_fatigue_l1', 51 => 'dms_fatigue_l2', 52 => 'dms_distraction', 53 => 'dms_yawn',
+        54 => 'dms_smoking', 55 => 'dms_phone', 56 => 'dms_distraction', 110 => 'dms_seatbelt',
+        111 => 'camera_blocked', 112 => 'camera_blocked',
+        90 => 'adas_forward_collision', 91 => 'adas_headway', 92 => 'adas_lane_departure',
+    ];
+
+    /** Tarik GET /notifications. Item yang sudah pernah masuk dibuang oleh dedupe di TelematicsIngestService. */
     public function pull(Carbon $since): array
     {
-        return [];
+        $base = rtrim((string) ($this->config['base_url'] ?? ''), '/');
+        $token = (string) ($this->config['token'] ?? '');
+        if ($base === '' || $token === '') {
+            return [];
+        }
+
+        // McEasy meminta waktu dalam UTC+07 dan membatasi rentang 168 jam. Dimundurkan 8 jam supaya
+        // data yang terlambat terkirim (unit sempat offline) tetap tertangkap.
+        $end = now()->setTimezone('Asia/Jakarta')->addHour();
+        $start = $since->copy()->setTimezone('Asia/Jakarta')->subHours(8)->max($end->copy()->subHours(167));
+
+        $items = [];
+        foreach (array_chunk($this->plates(), 10) as $plates) {
+            // Unit berkamera terdaftar dua kali di McEasy: "B 1 XX" (GPS) dan "B 1 XX - CAM".
+            $plateQuery = collect($plates)->flatMap(fn (string $p) => [$p, "{$p} - CAM"])
+                ->map(fn (string $p) => 'licensePlate='.rawurlencode($p))->implode('&');
+            $page = 1;
+
+            do {
+                $query = $plateQuery.'&'.http_build_query([
+                    'startDate' => $start->format('Y-m-d\TH:i:s.000\Z'),
+                    'endDate' => $end->format('Y-m-d\TH:i:s.000\Z'),
+                    'limit' => 100,
+                    'page' => $page,
+                ]);
+
+                try {
+                    $response = Http::withToken($token)->acceptJson()->timeout(30)->get("{$base}/notifications?{$query}");
+                } catch (Throwable $e) {
+                    Log::warning('McEasy: gagal menghubungi API.', ['exception' => $e->getMessage()]);
+
+                    return $items;
+                }
+
+                if (! $response->successful()) {
+                    Log::warning('McEasy: API merespons non-2xx.', ['status' => $response->status(), 'message' => $response->json('message'), 'plates' => $plates]);
+
+                    break;
+                }
+
+                foreach ($response->json('data.paginated_result') ?? [] as $row) {
+                    if ($item = $this->fromNotification($row)) {
+                        $items[] = $item;
+                    }
+                }
+            } while ($page++ < min((int) $response->json('metadata.total_page', 1), 100));
+        }
+
+        return $items;
+    }
+
+    /** @return array<int, string> Plat yang ditarik: TELEMATICS_MCEASY_PLATES, atau seluruh armada bila kosong. */
+    private function plates(): array
+    {
+        $only = array_values(array_filter(array_map('trim', explode(',', (string) ($this->config['plates'] ?? '')))));
+
+        return $only !== [] ? $only : Fleet::query()->whereNotNull('plate_number')->pluck('plate_number')->all();
+    }
+
+    /** @param array<string, mixed> $row @return array<string, mixed>|null */
+    private function fromNotification(array $row): ?array
+    {
+        $alertCode = (int) ($row['alertCode'] ?? 0);
+        $override = $this->config['alert_code_overrides'][$alertCode] ?? null;
+        $code = $override ?? ($alertCode === 4 && ! empty($this->config['door_as_manhole']) ? 'manhole_open' : (self::ALERT_CODES[$alertCode] ?? null));
+        $rawPlate = $this->str($row['licensePlate'] ?? null);
+        $time = $this->time($row['date'] ?? null);
+        if (! $code || $rawPlate === null || $time === null) {
+            return null;
+        }
+
+        $video = $row['video'][0] ?? null;
+
+        return array_filter([
+            'kind' => 'event',
+            'id' => 'mcn-'.substr(sha1("{$alertCode}|{$rawPlate}|{$row['date']}"), 0, 24),
+            'code' => $code,
+            'plate' => preg_replace('/\s*-\s*CAM$/i', '', $rawPlate),
+            'time' => Carbon::parse($time)->setTimezone(config('app.timezone'))->toIso8601String(),
+            'lat' => $this->num($row['latitude'] ?? null),
+            'lng' => $this->num($row['longitude'] ?? null),
+            'video_url' => is_string($video) && str_starts_with($video, 'http') ? $video : null,
+            'detail' => array_filter([
+                'mceasy_alert_code' => $alertCode,
+                'mceasy_event' => $row['alertType'] ?? null,
+                'mceasy_driver_name' => $row['driverName'] ?? null,
+                'batas' => $row['threshold'] ?? null,
+                'aktual' => $row['actual'] ?? null,
+                'foto' => $row['image'][0] ?? null,
+            ]),
+        ], fn ($v) => $v !== null);
     }
 
     /** McEasy hanya menyediakan VoIP/webview; tidak ada TTS maupun gateway WebSocket. */

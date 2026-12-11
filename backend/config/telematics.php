@@ -31,8 +31,10 @@ return [
         'mceasy' => [
             'adapter' => McEasyProvider::class,
             'secret' => env('TELEMATICS_MCEASY_SECRET'),
-            'base_url' => env('TELEMATICS_MCEASY_BASE_URL'),
+            'base_url' => env('TELEMATICS_MCEASY_BASE_URL') ?: 'https://vsms-v2-public.mceasy.com/v1',
             'token' => env('TELEMATICS_MCEASY_TOKEN'),
+            // Plat yang ditarik, dipisah koma. Kosong = seluruh armada TMS.
+            'plates' => env('TELEMATICS_MCEASY_PLATES'),
             'live_url_template' => env('TELEMATICS_MCEASY_LIVE_URL'),
             'live_type' => env('TELEMATICS_MCEASY_LIVE_TYPE', 'iframe'),
             // Door (DVC-A1/D1) dianggap man hole HANYA bila sensor pintu terpasang di man hole.
