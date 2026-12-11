@@ -5,6 +5,7 @@
   import { logisticsApi } from '@/api/logistics'
   import LiveCameraDialog from '@/components/LiveCameraDialog.vue'
   import TowerTile from '@/components/TowerTile.vue'
+  import UnitMap from '@/components/UnitMap.vue'
   import { useAuthStore } from '@/stores/auth'
 
   // Control Tower: dinding layar — satu tile per pengiriman yang sedang berjalan. Diurutkan berdasarkan prioritas
@@ -228,13 +229,23 @@
         variant="tonal"
       >{{ t('fleetMonitoring.loadError') }}</v-alert>
 
-      <div v-else-if="tiles.length === 0" class="tw-empty">
-        <v-icon icon="mdi-truck-check-outline" size="48" />
+      <UnitMap
+        v-if="data"
+        :key="branchId ?? 'all'"
+        :alerts="data.alerts"
+        class="mb-2"
+        :geofences="data.geofences"
+        :height="tiles.length === 0 ? '60vh' : '320px'"
+        :units="data.units"
+      />
+
+      <div v-if="data && tiles.length === 0" class="tw-empty">
+        <v-icon icon="mdi-truck-check-outline" size="32" />
         <div>{{ t('lg.tower.empty') }}</div>
       </div>
 
       <div
-        v-else
+        v-if="tiles.length > 0"
         class="tw-grid"
         :style="{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }"
       >
@@ -293,6 +304,6 @@
 .tw-tick.high { color: #fed7aa; }
 .tw-grid { display: grid; gap: 10px; grid-auto-rows: minmax(250px, 1fr); }
 .tower-fs .tw-grid { height: calc(100vh - 120px); }
-.tw-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #64748b; padding: 60px 0; }
+.tw-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #64748b; padding: 16px 0; }
 .tw-pager { display: flex; align-items: center; justify-content: center; gap: 10px; color: #94a3b8; font-size: 13px; margin-top: 8px; }
 </style>
