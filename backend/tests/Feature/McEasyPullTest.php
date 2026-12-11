@@ -9,6 +9,7 @@ use App\Modules\Monitoring\Models\Alert;
 use App\Modules\Monitoring\Models\TelematicsDevice;
 use App\Modules\Monitoring\Services\LiveStreamService;
 use App\Modules\Monitoring\Models\TelematicsRawEvent;
+use App\Modules\Monitoring\Services\DriverAttributionService;
 use App\Modules\Monitoring\Services\TelematicsIngestService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -72,6 +73,20 @@ class McEasyPullTest extends TestCase
         $this->assertTrue($result['available']);
         $this->assertSame('https://x.mceasy.test/webview/livestream?imei=867000000000001&channel=1', $result['streams'][0]['url']);
         $this->assertSame(0, TelematicsDevice::count());
+    }
+
+    public function test_default_driver_is_used_when_nobody_else_is_known(): void
+    {
+        config(['telematics.default_drivers' => 'B 1 TES=2586', 'services.ospod.base_url' => null]);
+        $attribution = app(DriverAttributionService::class);
+
+        $who = $attribution->resolve('B 1 TES', now());
+        $this->assertSame(2586, $who['driver_id']);
+        $this->assertSame('default', $who['source']);
+        $this->assertTrue($who['needs_confirmation']);
+
+        $this->assertSame(7, $attribution->resolve('B 1 TES', now(), 7)['driver_id']);
+        $this->assertNull($attribution->resolve('B 2 TES', now())['driver_id']);
     }
 
     public function test_pull_does_nothing_without_token(): void

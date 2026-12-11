@@ -13,7 +13,8 @@ use Throwable;
 /**
  * Mengaitkan event/posisi perangkat ke driver & SPJ (BR-05 BRD): prioritas
  * (1) ID driver dari perangkat, (2) sesi login RFID/face di unit, (3) driver
- * pada SPJ aktif (OSPOD) — yang terakhir ditandai "perlu konfirmasi".
+ * pada SPJ aktif (OSPOD), (4) driver tetap unit dari .env
+ * (TELEMATICS_DEFAULT_DRIVERS). (3) dan (4) ditandai "perlu konfirmasi".
  */
 class DriverAttributionService
 {
@@ -55,12 +56,29 @@ class DriverAttributionService
             }
         }
 
+        if ($driverId === null && $plate && ($default = $this->defaultDriverFor($plate))) {
+            [$driverId, $source] = [$default, 'default'];
+        }
+
         $driver = $driverId ? Driver::query()->where('syop_driver_id', $driverId)->first(['name', 'branch_id']) : null;
 
         return [
             'driver_id' => $driverId, 'driver_name' => $driver?->name, 'id_dsd' => $idDsd, 'source' => $source,
-            'branch_id' => $driver?->branch_id, 'needs_confirmation' => $source === 'spj',
+            'branch_id' => $driver?->branch_id, 'needs_confirmation' => in_array($source, ['spj', 'default'], true),
         ];
+    }
+
+    /** syop_driver_id driver tetap unit ini, dari "PLAT=ID" dipisah koma. */
+    private function defaultDriverFor(string $plate): ?int
+    {
+        foreach (explode(',', (string) config('telematics.default_drivers')) as $pair) {
+            [$unit, $id] = array_pad(array_map('trim', explode('=', $pair, 2)), 2, '');
+            if (ctype_digit($id) && strcasecmp($unit, $plate) === 0) {
+                return (int) $id;
+            }
+        }
+
+        return null;
     }
 
     /** @return array<string, mixed>|null posisi live OSPOD untuk plat ini (cache 60 dtk; gagal = null). */

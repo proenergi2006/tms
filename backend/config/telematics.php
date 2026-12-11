@@ -58,6 +58,10 @@ return [
         ],
     ],
 
+    // Driver tetap per unit ("PLAT=syop_driver_id", dipisah koma), dipakai hanya bila perangkat,
+    // sesi login, dan SPJ aktif tidak menunjukkan siapa pengemudinya.
+    'default_drivers' => env('TELEMATICS_DEFAULT_DRIVERS'),
+
     // Stream contoh publik, HANYA dipakai saat mode simulasi menyala dan vendor belum terhubung.
     'demo_stream_url' => env('TELEMATICS_DEMO_STREAM_URL', 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'),
 
