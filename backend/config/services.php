@@ -46,6 +46,11 @@ return [
     // API key server-to-server, BUKAN token pengguna — didapat dari sisi
     // OSPOD (App\Http\Middleware\TmsApiKey, config('services.tms.api_key')
     // di repo itu).
+    // Google Map Tiles API untuk peta monitoring.
+    'google_maps' => [
+        'key' => env('GOOGLE_MAPS_API_KEY'),
+    ],
+
     'ospod' => [
         'base_url' => env('OSPOD_API_BASE_URL'),
         'tms_api_key' => env('OSPOD_TMS_API_KEY'),

@@ -8,6 +8,7 @@ use App\Modules\Monitoring\Services\AlertService;
 use App\Modules\Monitoring\Services\DashboardService;
 use App\Modules\Monitoring\Services\IntercomService;
 use App\Modules\Monitoring\Services\LiveStreamService;
+use App\Modules\Monitoring\Services\McEasyLiveMapService;
 use Illuminate\Http\Request;
 
 class MonitoringController extends Controller
@@ -48,6 +49,12 @@ class MonitoringController extends Controller
         abort_if($plate === '', 422, 'Plat wajib diisi.');
 
         return response()->json(['data' => $this->live->forPlate($request->user(), $plate)]);
+    }
+
+    /** GET /monitoring/live-map?branch_id — link peta McEasy untuk disematkan (null bila tidak tersedia). */
+    public function liveMap(Request $request, McEasyLiveMapService $map)
+    {
+        return response()->json(['data' => ['url' => $map->linkFor($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null)]]);
     }
 
     private function period(Request $r): string

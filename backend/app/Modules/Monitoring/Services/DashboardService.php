@@ -473,6 +473,8 @@ class DashboardService
 
         return [
             'generated_at' => now()->toIso8601String(), 'simulation' => (bool) $this->settings->get('simulation'), 'targets' => $tg,
+            // Key browser (dibatasi per domain di Google Cloud); kosong = peta OpenStreetMap.
+            'google_maps_key' => config('services.google_maps.key') ?: null,
             'kpis' => [
                 'operating_units' => $fleets->count(), 'units_own' => $fleets->where('ownership', '!=', 'sewa')->count(), 'units_rented' => $fleets->where('ownership', 'sewa')->count(),
                 'phase' => $phase, 'bongkar_laytime_over' => $laytimeOver, 'idle_engine_on' => $states->filter(fn ($s) => $s->idle_since)->count(), 'loading_avg_minutes' => $loadAvg ? round($loadAvg) : null,

@@ -4,6 +4,7 @@
   import { useI18n } from 'vue-i18n'
   import MiniStream from '@/components/MiniStream.vue'
   import { PHASE_COLOR } from '@/utils/charts'
+  import { addBaseLayer, vehicleIcon } from '@/utils/map'
   import 'leaflet/dist/leaflet.css'
 
   // Satu "layar" pengiriman di Control Tower: identitas trip, peta/kamera, tahap perjalanan, ETA, alert.
@@ -13,6 +14,7 @@
     alerts: { type: Array, default: () => [] },
     cam: { type: Boolean, default: false },
     canCamera: { type: Boolean, default: false },
+    googleKey: { type: String, default: null },
   })
   const emit = defineEmits(['toggle-cam', 'live', 'detail'])
   const { t } = useI18n()
@@ -48,9 +50,9 @@
       marker.setLatLng(ll)
     } else {
       // eslint-disable-next-line unicorn/no-array-callback-reference, unicorn/no-array-method-this-argument -- L.map() adalah factory Leaflet.
-      map = L.map(mapEl.value, { center: ll, zoom: 12, zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false })
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 }).addTo(map)
-      marker = L.circleMarker(ll, { radius: 8, color: '#fff', weight: 2, fillColor: PHASE_COLOR[props.unit.phase] ?? '#1E88E5', fillOpacity: 1 }).addTo(map)
+      map = L.map(mapEl.value, { center: ll, zoom: 12, zoomControl: false, attributionControl: !!props.googleKey, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false })
+      addBaseLayer(map, props.googleKey)
+      marker = L.marker(ll, { icon: vehicleIcon(PHASE_COLOR[props.unit.phase]) }).addTo(map)
     }
   }
   onMounted(draw)

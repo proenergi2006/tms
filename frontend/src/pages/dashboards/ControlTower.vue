@@ -41,6 +41,21 @@
   const RANK = { critical: 0, high: 1, medium: 2, low: 3 }
   const PHASE_OF = { mulai: 'jalan', selesai_muat: 'jalan', selesai: 'jalan', perjalanan_pulang: 'jalan', tiba_terminal: 'loading', mulai_loading: 'loading', tiba_customer: 'bongkar', mulai_bongkar: 'bongkar' }
 
+  // Peta bawaan McEasy (disematkan). Bila tidak tersedia, dipakai peta TMS.
+  const mceasyUrl = ref(null)
+  const mapSource = ref('mceasy')
+  let mapTimer = null
+
+  async function loadMceasyMap () {
+    try {
+      const res = await logisticsApi.liveMap({ branch_id: props.branchId ?? undefined })
+      mceasyUrl.value = res.data.data.url
+    } catch {
+      mceasyUrl.value = null
+    }
+  }
+  watch(() => props.branchId, loadMceasyMap)
+
   async function load () {
     try {
       const res = await logisticsApi.dashboard('monitoring', { branch_id: props.branchId ?? undefined })
@@ -132,6 +147,8 @@
 
   onMounted(() => {
     load()
+    loadMceasyMap()
+    mapTimer = setInterval(loadMceasyMap, 600_000)
     timer = setInterval(load, 15_000)
     tick = setInterval(() => {
       clock.value = Date.now()
@@ -140,6 +157,7 @@
   })
   onBeforeUnmount(() => {
     clearInterval(timer)
+    clearInterval(mapTimer)
     clearInterval(tick)
     clearInterval(spin)
     document.removeEventListener('fullscreenchange', onFs)
@@ -229,12 +247,33 @@
         variant="tonal"
       >{{ t('fleetMonitoring.loadError') }}</v-alert>
 
+      <v-btn-toggle
+        v-if="mceasyUrl"
+        v-model="mapSource"
+        class="mb-2"
+        density="compact"
+        mandatory
+        variant="outlined"
+      >
+        <v-btn size="small" value="mceasy">Peta McEasy</v-btn>
+        <v-btn size="small" value="tms">Peta TMS</v-btn>
+      </v-btn-toggle>
+
+      <iframe
+        v-if="mceasyUrl && mapSource === 'mceasy'"
+        class="tw-mceasy mb-2"
+        :src="mceasyUrl"
+        :style="{ height: tiles.length === 0 ? '65vh' : '360px' }"
+        title="Peta McEasy"
+      />
+
       <UnitMap
-        v-if="data"
+        v-else-if="data"
         :key="branchId ?? 'all'"
         :alerts="data.alerts"
         class="mb-2"
         :geofences="data.geofences"
+        :google-key="data.google_maps_key"
         :height="tiles.length === 0 ? '60vh' : '320px'"
         :units="data.units"
       />
@@ -255,6 +294,7 @@
           :alerts="x.alerts"
           :cam="camOn.has(x.s.id_dsd)"
           :can-camera="canCamera"
+          :google-key="data.google_maps_key"
           :s="x.s"
           :unit="x.unit"
           @detail="router.push(`/shipments/${x.s.id_dsd}`)"
@@ -305,5 +345,6 @@
 .tw-grid { display: grid; gap: 10px; grid-auto-rows: minmax(250px, 1fr); }
 .tower-fs .tw-grid { height: calc(100vh - 120px); }
 .tw-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #64748b; padding: 16px 0; }
+.tw-mceasy { width: 100%; border: 0; border-radius: 10px; display: block; background: #fff; }
 .tw-pager { display: flex; align-items: center; justify-content: center; gap: 10px; color: #94a3b8; font-size: 13px; margin-top: 8px; }
 </style>

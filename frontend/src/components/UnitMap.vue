@@ -3,6 +3,7 @@
   import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { PHASE_COLOR } from '@/utils/charts'
+  import { addBaseLayer, vehicleIcon } from '@/utils/map'
   import 'leaflet/dist/leaflet.css'
 
   // Peta seluruh unit + geofence, sama dengan peta di Monitoring Center.
@@ -11,6 +12,7 @@
     alerts: { type: Array, default: () => [] },
     geofences: { type: Array, default: () => [] },
     height: { type: String, default: '360px' },
+    googleKey: { type: String, default: null },
   })
   const { t } = useI18n()
 
@@ -29,7 +31,7 @@
     }
     for (const u of props.units) {
       const critical = alertPlates.has(u.plate)
-      L.circleMarker([u.lat, u.lng], { radius: critical ? 9 : 6, color: critical ? '#D32F2F' : '#fff', weight: critical ? 3 : 1, fillColor: PHASE_COLOR[u.phase], fillOpacity: 0.95 })
+      L.marker([u.lat, u.lng], { icon: vehicleIcon(PHASE_COLOR[u.phase], critical) })
         .bindPopup(`<strong>${u.plate}</strong><br>${u.driver ?? ''}<br>${t(`lg.mon.phase.${u.phase}`)}${u.speed ? ` · ${Math.round(u.speed)} km/j` : ''}<br><span style="opacity:.6">${u.source === 'gps' ? 'GPS' : 'HP driver'}</span>`)
         .addTo(layer)
     }
@@ -42,7 +44,7 @@
   onMounted(async () => {
     // eslint-disable-next-line unicorn/no-array-callback-reference, unicorn/no-array-method-this-argument -- L.map() adalah factory Leaflet.
     map = L.map(mapEl.value, { center: [-2.5, 118], zoom: 5 })
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap', maxZoom: 19 }).addTo(map)
+    addBaseLayer(map, props.googleKey)
     layer = L.layerGroup().addTo(map)
     // Ukuran berubah saat masuk/keluar layar penuh.
     observer = new ResizeObserver(() => map.invalidateSize())

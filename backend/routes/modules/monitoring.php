@@ -18,6 +18,7 @@ Route::middleware('permission:dashboard.view')->group(function () {
     Route::get('monitoring/settings', [MonitoringSettingsController::class, 'settings']);
     Route::get('monitoring/routes', [RouteController::class, 'index']);
     Route::get('monitoring/devices', [MonitoringSettingsController::class, 'devices']);
+    Route::get('monitoring/live-map', [MonitoringController::class, 'liveMap']);
     Route::get('complaints', [ComplaintController::class, 'index']);
     Route::get('coachings', [CoachingController::class, 'index']);
 });
