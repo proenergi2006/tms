@@ -24,7 +24,7 @@ class LiveStreamService
         $fleet = Fleet::query()->where('plate_number', $plate)->first();
         abort_if($fleet && $user->isBranchScoped() && $fleet->branch_id && (int) $fleet->branch_id !== (int) $user->branch_id, 403, 'Unit ini bukan milik cabang Anda.');
 
-        $device = TelematicsDevice::query()->where('plate', $plate)->first();
+        $device = $this->configuredCamera($plate) ?? TelematicsDevice::query()->where('plate', $plate)->first();
         $streams = [];
         $reason = 'no_device';
         if ($device) {
@@ -60,5 +60,24 @@ class LiveStreamService
             'last_seen_at' => $device?->last_seen_at,
             'streams' => $streams,
         ];
+    }
+
+    /**
+     * Kamera yang didaftarkan lewat .env (mis. TELEMATICS_MCEASY_CAMERAS="B 1 XX=8673...").
+     * Sengaja tidak disimpan ke tabel perangkat: tanpa kiriman heartbeat, perangkat itu
+     * akan terus dilaporkan offline.
+     */
+    private function configuredCamera(string $plate): ?TelematicsDevice
+    {
+        foreach ((array) config('telematics.vendors') as $vendor => $config) {
+            foreach (explode(',', (string) ($config['cameras'] ?? '')) as $pair) {
+                [$cameraPlate, $imei] = array_pad(array_map('trim', explode('=', $pair, 2)), 2, '');
+                if ($imei !== '' && strcasecmp($cameraPlate, $plate) === 0) {
+                    return new TelematicsDevice(['vendor' => $vendor, 'device_id' => $imei, 'plate' => $plate]);
+                }
+            }
+        }
+
+        return null;
     }
 }

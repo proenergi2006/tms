@@ -35,6 +35,8 @@ return [
             'token' => env('TELEMATICS_MCEASY_TOKEN'),
             // Plat yang ditarik, dipisah koma. Kosong = seluruh armada TMS.
             'plates' => env('TELEMATICS_MCEASY_PLATES'),
+            // IMEI kamera per unit untuk live view: "PLAT=IMEI", dipisah koma.
+            'cameras' => env('TELEMATICS_MCEASY_CAMERAS'),
             'live_url_template' => env('TELEMATICS_MCEASY_LIVE_URL'),
             'live_type' => env('TELEMATICS_MCEASY_LIVE_TYPE', 'iframe'),
             // Door (DVC-A1/D1) dianggap man hole HANYA bila sensor pintu terpasang di man hole.

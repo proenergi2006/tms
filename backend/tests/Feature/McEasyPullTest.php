@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Modules\Fleet\Models\Fleet;
 use App\Modules\MasterData\Models\Branch;
 use App\Modules\Monitoring\Models\Alert;
+use App\Modules\Monitoring\Models\TelematicsDevice;
+use App\Modules\Monitoring\Services\LiveStreamService;
 use App\Modules\Monitoring\Models\TelematicsRawEvent;
 use App\Modules\Monitoring\Services\TelematicsIngestService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -54,6 +57,21 @@ class McEasyPullTest extends TestCase
         $this->assertSame(1, $ingest->handleBatch('mceasy', [$item])['duplicates']);
         $this->assertNull(TelematicsRawEvent::first()->error);
         $this->assertSame(1, Alert::count());
+    }
+
+    public function test_live_stream_uses_camera_imei_from_config(): void
+    {
+        config([
+            'telematics.vendors.mceasy.cameras' => 'B 1 TES=867000000000001',
+            'telematics.vendors.mceasy.live_url_template' => 'https://x.mceasy.test/webview/livestream?imei={device_id}&channel={channel}',
+            'telematics.vendors.mceasy.live_type' => 'iframe',
+        ]);
+
+        $result = app(LiveStreamService::class)->forPlate(User::factory()->make(['id' => 1]), 'B 1 TES');
+
+        $this->assertTrue($result['available']);
+        $this->assertSame('https://x.mceasy.test/webview/livestream?imei=867000000000001&channel=1', $result['streams'][0]['url']);
+        $this->assertSame(0, TelematicsDevice::count());
     }
 
     public function test_pull_does_nothing_without_token(): void
