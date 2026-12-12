@@ -167,7 +167,7 @@ class LiveStreamService
      * Sengaja tidak disimpan ke tabel perangkat: tanpa kiriman heartbeat, perangkat itu
      * akan terus dilaporkan offline.
      */
-    private function configuredCamera(string $plate): ?TelematicsDevice
+    public function configuredCamera(string $plate): ?TelematicsDevice
     {
         foreach ((array) config('telematics.vendors') as $vendor => $config) {
             foreach (explode(',', (string) ($config['cameras'] ?? '')) as $pair) {

@@ -165,6 +165,23 @@ class McEasyPullTest extends TestCase
         $this->assertSame(now()->format('Y-m-d').'T08:00:00', $q['startTime']);
     }
 
+    public function test_voip_url_is_built_for_the_camera_device(): void
+    {
+        config([
+            'telematics.vendors.mceasy.cameras' => 'B 1 TES=867000000000001',
+            'telematics.vendors.mceasy.live_url_template' => 'https://x.mceasy.test/webview/livestream?imei={device_id}&channel=1&token=abc',
+        ]);
+
+        $info = app(\App\Modules\Monitoring\Services\IntercomService::class)->info(User::factory()->make(['id' => 1]), 'B 1 TES');
+
+        parse_str(parse_url($info['talk']['url'], PHP_URL_QUERY), $q);
+        $this->assertSame('iframe', $info['talk']['type']);
+        $this->assertStringStartsWith('https://x.mceasy.test/webview/voip?', $info['talk']['url']);
+        $this->assertSame(['867000000000001', 'abc'], [$q['imei'], $q['token']]);
+        $this->assertArrayNotHasKey('channel', $q);
+        $this->assertTrue($info['talk_available']);
+    }
+
     public function test_pull_does_nothing_without_token(): void
     {
         config(['telematics.vendors.mceasy.token' => null]);

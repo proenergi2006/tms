@@ -49,8 +49,28 @@
     }
   }
 
+  // McEasy: bicara lewat webview VoIP (iframe). Mikrofon dan panggilan dikelola halaman itu.
+  const voipOpen = ref(false)
+  let voipStartedAt = 0
+
+  function openVoip () {
+    voipStartedAt = Date.now()
+    voipOpen.value = true
+  }
+
+  async function closeVoip () {
+    if (!voipOpen.value) {
+      return
+    }
+    voipOpen.value = false
+    const secs = Math.max(1, Math.round((Date.now() - voipStartedAt) / 1000))
+    try {
+      await logisticsApi.intercomTalkLog(props.plate, secs, false)
+    } catch { /* pencatatan gagal tidak membatalkan sesi */ }
+  }
+
   async function startTalk () {
-    if (talking.value || !info.value?.talk_available) {
+    if (talking.value || !info.value?.talk_available || info.value?.talk?.type === 'iframe') {
       return
     }
     try {
@@ -119,9 +139,13 @@
       load()
     } else {
       stopTalk()
+      closeVoip()
     }
   }, { immediate: true })
-  onBeforeUnmount(stopTalk)
+  onBeforeUnmount(() => {
+    stopTalk()
+    closeVoip()
+  })
 </script>
 
 <template>
@@ -151,7 +175,37 @@
     </v-alert>
 
     <template v-else-if="info">
-      <div class="d-flex align-center ga-3 flex-wrap mb-3">
+      <div v-if="info.talk?.type === 'iframe'" class="mb-3">
+        <v-btn
+          v-if="!voipOpen"
+          block
+          color="primary"
+          prepend-icon="mdi-phone-in-talk"
+          size="large"
+          variant="flat"
+          @click="openVoip"
+        >Bicara ke kabin</v-btn>
+
+        <template v-else>
+          <iframe
+            allow="microphone; autoplay"
+            class="voip-frame"
+            :src="info.talk.url"
+            title="Bicara ke kabin"
+          />
+
+          <v-btn
+            block
+            class="mt-2"
+            color="error"
+            prepend-icon="mdi-phone-hangup"
+            variant="tonal"
+            @click="closeVoip"
+          >Tutup panggilan</v-btn>
+        </template>
+      </div>
+
+      <div v-else class="d-flex align-center ga-3 flex-wrap mb-3">
         <v-btn
           block
           class="ptt"
@@ -215,4 +269,5 @@
 
 <style scoped>
 .ptt { user-select: none; touch-action: none; }
+.voip-frame { width: 100%; height: 360px; border: 0; border-radius: 8px; background: #fff; display: block; }
 </style>

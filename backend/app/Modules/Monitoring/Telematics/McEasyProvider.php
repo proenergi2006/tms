@@ -348,9 +348,30 @@ class McEasyProvider extends CanonicalProvider
         return false;
     }
 
+    /**
+     * Bicara ke kabin lewat webview VoIP Trackvision (/webview/voip?imei&token). Alamat diturunkan dari
+     * TELEMATICS_MCEASY_LIVE_URL (token sama), atau diisi sendiri lewat TELEMATICS_MCEASY_VOIP_URL.
+     * Ditampilkan di iframe dengan izin mikrofon; WebSocket tidak dipakai.
+     */
     public function intercom(TelematicsDevice $device): ?array
     {
-        return null;
+        $template = (string) ($this->config['voip_url_template'] ?? '');
+        if ($template === '') {
+            $template = str_replace('/webview/livestream', '/webview/voip', (string) ($this->config['live_url_template'] ?? ''));
+        }
+        if ($template === '' || ! str_contains($template, '/webview/voip')) {
+            return null;
+        }
+
+        $parts = parse_url(str_replace(['{device_id}', '{plate}'], [rawurlencode($device->device_id), rawurlencode($device->plate)], $template));
+        parse_str($parts['query'] ?? '', $query);
+        unset($query['channel'], $query['licensePlate']);
+        $query['imei'] = $device->device_id;
+
+        return [
+            'type' => 'iframe', 'format' => 'voip',
+            'url' => ($parts['scheme'] ?? 'https').'://'.($parts['host'] ?? '').($parts['path'] ?? '').'?'.http_build_query($query),
+        ];
     }
 
     private function codeFor(int $eventId): ?string

@@ -16,14 +16,15 @@ use App\Modules\Monitoring\Telematics\TelematicsProvider;
  */
 class IntercomService
 {
-    public function __construct(private readonly SettingsService $settings) {}
+    public function __construct(private readonly SettingsService $settings, private readonly LiveStreamService $live) {}
 
     private function guard(User $user, string $plate): ?TelematicsDevice
     {
         $fleet = Fleet::query()->where('plate_number', $plate)->first();
         abort_if($fleet && $user->isBranchScoped() && $fleet->branch_id && (int) $fleet->branch_id !== (int) $user->branch_id, 403, 'Unit ini bukan milik cabang Anda.');
 
-        return TelematicsDevice::query()->where('plate', $plate)->first();
+        // Kamera/MDVR dari .env didahulukan: VoIP dan suara kabin lewat perangkat kamera, bukan GPS.
+        return $this->live->configuredCamera($plate) ?? TelematicsDevice::query()->where('plate', $plate)->first();
     }
 
     private function provider(?TelematicsDevice $device): ?TelematicsProvider
