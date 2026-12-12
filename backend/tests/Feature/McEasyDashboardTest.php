@@ -45,6 +45,29 @@ class McEasyDashboardTest extends TestCase
         $this->assertSame(60, collect($o['daily'])->firstWhere('date', now('Asia/Jakarta')->toDateString())['drive_minutes'] / 2);
     }
 
+    public function test_safety_counts_unreviewed_alert_events_with_mceasy_distance(): void
+    {
+        Cache::flush();
+        config(['telematics.vendors.mceasy.token' => 'fake', 'telematics.vendors.mceasy.plates' => 'B 1 TES']);
+        $week = now()->subWeek()->startOfWeek();
+        \App\Modules\DriverScoring\Models\DriverScoreEvent::query()->create([
+            'source' => 'vendor', 'external_id' => 'mcn-test-1', 'syop_driver_id' => 2586, 'plate' => 'B 1 TES', 'type' => 'dms_fatigue_l1',
+            'category' => 'safety', 'level' => 1, 'occurred_at' => $week->copy()->addDays(2)->setHour(23), 'review_status' => 'NEW',
+        ]);
+        Http::fake([
+            '*/vehicles/statuses' => Http::response(['data' => [['vehicleId' => 11, 'licensePlate' => 'B 1 TES', 'lastPacket' => now()->toIso8601String()]]]),
+            '*/trips*' => Http::response(['data' => ['totalMovingTripDistance' => 250.0, 'totalMovingTripDuration' => '05:00:00', 'totalHourStop' => '01:00:00', 'summaryTrips' => []]]),
+        ]);
+
+        $d = app(\App\Modules\Monitoring\Services\DashboardService::class)->safety(null, $week->toDateString());
+
+        $this->assertSame(1, $d['kpis']['drivers']);
+        $this->assertSame(1, $d['kpis']['fatigue_events']);
+        $this->assertSame(1, $d['provisional']['pending_events']);
+        $this->assertSame(1, $d['provisional']['km_from_mceasy']);
+        $this->assertEquals(250, $d['top'][0]['km']);
+    }
+
     public function test_unconfigured_returns_unavailable(): void
     {
         config(['telematics.vendors.mceasy.token' => null]);

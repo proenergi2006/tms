@@ -651,6 +651,8 @@ export default {
     tabFleet: 'Fleet',
     tabCustomer: 'Customer Experience',
     tabMceasy: 'McEasy',
+    safetyProvisional: '{n} event dari alert belum direview dan ikut dihitung sementara. Skor resmi mengikuti event yang sudah divalidasi di Review Event.',
+    safetyKmMceasy: 'Jarak {n} driver diambil dari GPS McEasy karena belum ada trip PWA.',
     tileTower: 'Semua pengiriman berjalan',
     tileMonitoring: 'Alert, SLA, dan peta armada',
     tileSafety: 'Skor, kantuk, dan coaching',

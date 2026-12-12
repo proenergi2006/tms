@@ -651,6 +651,8 @@ export default {
     tabFleet: 'Fleet',
     tabCustomer: 'Customer Experience',
     tabMceasy: 'McEasy',
+    safetyProvisional: '{n} alert-based events are not reviewed yet and are counted provisionally. Official scores follow events validated in Event Review.',
+    safetyKmMceasy: 'Distance for {n} driver(s) comes from McEasy GPS because there are no PWA trips yet.',
     tileTower: 'All running shipments',
     tileMonitoring: 'Alerts, SLA, and fleet map',
     tileSafety: 'Scores, fatigue, and coaching',

@@ -200,6 +200,28 @@ class McEasyDashboardService
     }
 
     /**
+     * Jarak tempuh (km) tiap plat di satu rentang, dari GET /trips McEasy. Dipakai Driver Safety sebagai
+     * penyebut "event per 100 km" saat belum ada trip PWA.
+     *
+     * @param  array<int, string>  $plates
+     * @return array<string, float> plat → km
+     */
+    public function distanceByPlate(array $plates, Carbon $from, Carbon $to): array
+    {
+        if (! $this->configured() || $plates === []) {
+            return [];
+        }
+        $units = $this->scoped($this->vehicles(), $plates);
+        $trips = $this->trips(array_values(array_filter(array_column($units, 'vehicle_id'))), $from, $to);
+        $out = [];
+        foreach ($units as $plate => $u) {
+            $out[$plate] = (float) ($trips[$u['vehicle_id']]['distance_km'] ?? 0);
+        }
+
+        return $out;
+    }
+
+    /**
      * Tab Kendaraan + Bahan Bakar: status unit, 7 hari terakhir per unit dan per hari.
      *
      * @return array<string, mixed>

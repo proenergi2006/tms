@@ -102,6 +102,17 @@
     <v-progress-linear v-if="loading" indeterminate />
 
     <template v-if="data">
+      <v-alert
+        v-if="data.provisional?.pending_events > 0 || data.provisional?.km_from_mceasy > 0"
+        class="mb-3"
+        density="compact"
+        type="info"
+        variant="tonal"
+      >
+        <div v-if="data.provisional.pending_events > 0">{{ t('lg.safetyProvisional', { n: data.provisional.pending_events }) }}</div>
+        <div v-if="data.provisional.km_from_mceasy > 0">{{ t('lg.safetyKmMceasy', { n: data.provisional.km_from_mceasy }) }}</div>
+      </v-alert>
+
       <div class="text-caption text-medium-emphasis mb-2">{{ t('lg.safety.week') }}: {{ formatDate(data.week_start) }} – {{ formatDate(data.week_end) }} · {{ t('lg.safety.formula') }}</div>
 
       <v-row dense>

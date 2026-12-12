@@ -51,6 +51,7 @@ class DashboardService
         private readonly ShipmentService $shipments,
         private readonly FleetReliabilityService $reliability,
         private readonly DriverScoringService $scoring,
+        private readonly McEasyDashboardService $mceasy,
     ) {}
 
     public function branchFor(User $user, ?int $requested): ?int
@@ -349,6 +350,11 @@ class DashboardService
             $e = $s->copy()->endOfWeek();
             $km = (float) TripFact::query()->when($branchId, fn ($q) => $q->where('branch_id', $branchId))->whereBetween('started_at', [$s, $e])->sum('km');
             $events = $this->safetyEvents($branchId, $s, $e)->count();
+            if ($km <= 0 && $events > 0) {
+                // Belum ada trip PWA: pakai jarak McEasy untuk plat yang punya event minggu itu.
+                $plates = $this->safetyEvents($branchId, $s, $e)->pluck('plate')->filter()->unique()->values()->all();
+                $km = array_sum($this->mceasy->distanceByPlate($plates, $s, $e));
+            }
 
             return ['week' => $s->format('d M'), 'week_start' => $s->toDateString(), 'events_per_100km' => $km > 0 ? round($events / $km * 100, 2) : null, 'events' => $events, 'km' => round($km)];
         })->values();
@@ -372,6 +378,8 @@ class DashboardService
 
         return [
             'week_start' => $ws->toDateString(), 'week_end' => $ws->copy()->endOfWeek()->toDateString(), 'targets' => $tg, 'simulation' => (bool) $this->settings->get('simulation'),
+            // Event yang belum direview ikut dihitung sementara; jarak dari McEasy bila belum ada trip PWA.
+            'provisional' => ['pending_events' => $weekEvents->where('review_status', DriverScoreEvent::NEW)->count(), 'total_events' => $weekEvents->count(), 'km_from_mceasy' => $ranked->where('km_source', 'mceasy')->count()],
             'kpis' => [
                 'drivers' => $ranked->count(), 'avg_score' => $ranked->isEmpty() ? null : round($ranked->avg('score'), 1), 'prev_avg_score' => $prevAvg,
                 'good_driver_pct' => $ranked->isEmpty() ? null : round($good / $ranked->count() * 100),
@@ -390,7 +398,8 @@ class DashboardService
     /** @return Collection<int, DriverScoreEvent> */
     private function safetyEvents(?int $branchId, Carbon $from, Carbon $to): Collection
     {
-        return DriverScoreEvent::query()->where('review_status', DriverScoreEvent::VALID)->whereBetween('occurred_at', [$from, $to])
+        // VALID dan NEW (belum direview) sama-sama dihitung; FALSE_ALARM/EXCLUDED tidak. Yang NEW ditandai sementara di dashboard.
+        return DriverScoreEvent::query()->whereIn('review_status', [DriverScoreEvent::VALID, DriverScoreEvent::NEW])->whereBetween('occurred_at', [$from, $to])
             ->whereIn('category', ['safety', 'behavior'])->when($branchId, fn ($q) => $q->where('branch_id', $branchId))->get();
     }
 
@@ -403,19 +412,33 @@ class DashboardService
     private function weeklyDriverScores(?int $branchId, Carbon $from, Carbon $to, array $cfg): Collection
     {
         $trips = TripFact::query()->when($branchId, fn ($q) => $q->where('branch_id', $branchId))->whereNotNull('syop_driver_id')->whereBetween('started_at', [$from, $to])->get()->groupBy('syop_driver_id');
-        $events = $this->safetyEvents($branchId, $from, $to)->groupBy('syop_driver_id');
-        $names = DriverTripScore::query()->whereIn('syop_driver_id', $trips->keys())->pluck('driver_name', 'syop_driver_id');
+        $events = $this->safetyEvents($branchId, $from, $to)->filter(fn ($e) => $e->syop_driver_id)->groupBy('syop_driver_id');
+        $driverIds = $trips->keys()->merge($events->keys())->unique()->values();
+        $names = DriverTripScore::query()->whereIn('syop_driver_id', $driverIds)->pluck('driver_name', 'syop_driver_id')->all()
+            + Driver::query()->whereIn('syop_driver_id', $driverIds)->pluck('name', 'syop_driver_id')->all();
         $branches = Branch::query()->pluck('code', 'id');
 
-        return $trips->map(function (Collection $g, $driverId) use ($events, $cfg, $names, $branches) {
+        // Driver yang punya event tetapi belum punya trip PWA: jarak diambil dari McEasy (per plat di event).
+        $needPlates = $events->filter(fn ($ev, $id) => ! isset($trips[$id]))->flatten()->pluck('plate')->filter()->unique()->values()->all();
+        $kmByPlate = $needPlates === [] ? [] : $this->mceasy->distanceByPlate($needPlates, $from, $to);
+
+        return $driverIds->map(function ($driverId) use ($trips, $events, $cfg, $names, $branches, $kmByPlate) {
+            $g = $trips[$driverId] ?? collect();
             $ev = $events[$driverId] ?? collect();
-            $points = $ev->sum(fn ($e) => (float) ($cfg['types'][$e->type]['points'] ?? 0));
             $km = (float) $g->sum('km');
+            $source = 'trips';
+            if ($km <= 0 && $ev->isNotEmpty()) {
+                $km = (float) $ev->pluck('plate')->filter()->unique()->sum(fn ($p) => $kmByPlate[$p] ?? 0);
+                $source = 'mceasy';
+            }
+            $points = $ev->sum(fn ($e) => (float) ($cfg['types'][$e->type]['points'] ?? 0));
             $score = max(0.0, 100 - $points / max($km, (float) $cfg['min_km_floor']) * 100 * (float) $cfg['scale']);
+            $branchId = $g->first()?->branch_id ?? $ev->first()?->branch_id;
 
             return [
-                'syop_driver_id' => (int) $driverId, 'name' => $names[$driverId] ?? (string) $driverId, 'branch' => $branches[$g->first()->branch_id] ?? null,
-                'score' => round($score, 1), 'km' => round($km), 'fatigue' => $ev->filter(fn ($e) => str_starts_with($e->type, 'dms_fatigue'))->count(), 'events' => $ev->count(),
+                'syop_driver_id' => (int) $driverId, 'name' => $names[$driverId] ?? (string) $driverId, 'branch' => $branches[$branchId] ?? null,
+                'score' => round($score, 1), 'km' => round($km), 'km_source' => $source, 'fatigue' => $ev->filter(fn ($e) => str_starts_with($e->type, 'dms_fatigue'))->count(),
+                'events' => $ev->count(), 'pending' => $ev->where('review_status', DriverScoreEvent::NEW)->count(),
             ];
         })->values();
     }
