@@ -54,6 +54,8 @@ return [
     'ospod' => [
         'base_url' => env('OSPOD_API_BASE_URL'),
         'tms_api_key' => env('OSPOD_TMS_API_KEY'),
+        // Zona waktu jam trip dari OSPOD bila dikirim tanpa offset.
+        'timezone' => env('OSPOD_TIMEZONE', 'Asia/Jakarta'),
     ],
 
     // Endpoint GET /api/v1/ospod/fleet-legal-docs (App\Http\Middleware\OspodApiKey)

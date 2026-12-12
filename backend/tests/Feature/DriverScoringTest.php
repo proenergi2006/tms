@@ -72,6 +72,27 @@ class DriverScoringTest extends TestCase
         $this->assertTrue($result['ok']);
     }
 
+    public function test_sync_links_earlier_vehicle_alerts_to_the_trip(): void
+    {
+        $mk = fn (string $ext, string $plate, int $hoursAgo, string $status = 'VALID', array $detail = ['atribusi' => 'default']) => DriverScoreEvent::query()->create([
+            'source' => 'vendor', 'external_id' => $ext, 'syop_driver_id' => 2586, 'plate' => $plate, 'type' => 'harsh_braking',
+            'category' => 'safety', 'level' => 1, 'occurred_at' => now()->subHours($hoursAgo), 'review_status' => $status, 'detail' => $detail,
+        ]);
+        $during = $mk('in', 'B1TES', 4);
+        $parked = $mk('out', 'B 1 TES', 20);
+        $otherUnit = $mk('other', 'B 2 TES', 4);
+        $otherDriver = $mk('session', 'B 1 TES', 4, 'VALID', ['atribusi' => 'session']);
+
+        $this->sync([$this->trip(['events' => []])]);
+
+        $this->assertSame(5001, (int) $during->fresh()->id_dsd);
+        $this->assertSame(77, (int) $during->fresh()->syop_driver_id); // dari driver default pindah ke driver trip
+        $this->assertNull($parked->fresh()->id_dsd);
+        $this->assertNull($otherUnit->fresh()->id_dsd);
+        $this->assertNull($otherDriver->fresh()->id_dsd);
+        $this->assertLessThan(100, DriverTripScore::query()->where('id_dsd', 5001)->first()->scores['safety']);
+    }
+
     public function test_sync_creates_events_trip_and_monthly_score_with_review_gate(): void
     {
         $branch = Branch::create(['code' => 'B'.uniqid(), 'name' => 'Cabang '.uniqid()]);

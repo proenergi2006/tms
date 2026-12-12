@@ -160,7 +160,7 @@ class DriverScoringService
             'period' => $started->format('Y-m'), 'started_at' => $started, 'km' => $trip['km'], 'ping_count' => $trip['ping_count'],
             'metrics' => [
                 'sop' => $sop, 'rest_hours' => $trip['rest_hours_before_shift'], 'night' => $trip['is_night_driving'],
-                'selesai_at' => $trip['selesai_at'], 'sampai_pool_at' => $trip['sampai_pool_at'], 'final' => $isFinal,
+                'mulai_at' => $trip['mulai_at'], 'selesai_at' => $trip['selesai_at'], 'sampai_pool_at' => $trip['sampai_pool_at'], 'final' => $isFinal,
                 'covered' => ['behavior' => $trip['ping_count'] >= $settings['min_pings_for_behavior']],
             ],
         ]);
@@ -296,6 +296,7 @@ class DriverScoringService
         }
 
         $settings = $this->settingsFor($trip->started_at ?? now());
+        $this->linkAlertEvents($trip);
         $events = DriverScoreEvent::query()->where('id_dsd', $idDsd)->get();
 
         $points = array_fill_keys(ScoringDefaults::CATEGORIES, 0.0);
@@ -330,6 +331,50 @@ class DriverScoringService
         ]);
 
         return $trip;
+    }
+
+    /**
+     * Kaitkan susulan event alert (telematika) ke trip PWA: unit sama dan terjadi di antara mulai dan selesai trip.
+     * Alert biasanya masuk sebelum trip tersinkron dari OSPOD, sehingga saat itu belum punya SPJ. Event yang
+     * atribusinya dari bukti langsung (perangkat/sesi login) milik driver lain tidak dipindahkan.
+     */
+    private function linkAlertEvents(DriverTripScore $trip): void
+    {
+        $plate = $this->normalizePlate($trip->plate);
+        if ($plate === '' || $trip->started_at === null) {
+            return;
+        }
+        $m = $trip->metrics ?? [];
+        $from = $this->tripTime($m['mulai_at'] ?? null) ?? $trip->started_at->copy();
+        $to = $this->tripTime($m['sampai_pool_at'] ?? $m['selesai_at'] ?? null) ?? $from->copy()->addHours(24)->min(now());
+
+        $events = DriverScoreEvent::query()->whereNull('id_dsd')->where('source', '!=', 'pwa')->whereBetween('occurred_at', [$from, $to])->get()
+            ->filter(fn ($e) => $this->normalizePlate($e->plate) === $plate);
+        if ($events->isEmpty() || DriverMonthlyScore::query()->where('syop_driver_id', $trip->syop_driver_id)->where('period', $trip->period)->where('status', DriverMonthlyScore::FINAL)->exists()) {
+            return;
+        }
+
+        foreach ($events as $e) {
+            $direct = in_array($e->detail['atribusi'] ?? null, ['device', 'session'], true);
+            if ($direct && (int) $e->syop_driver_id !== (int) $trip->syop_driver_id) {
+                continue;
+            }
+            $e->update([
+                'id_dsd' => $trip->id_dsd, 'no_spj' => $trip->no_spj, 'syop_driver_id' => $trip->syop_driver_id, 'branch_id' => $trip->branch_id ?? $e->branch_id,
+                'detail' => array_merge($e->detail ?? [], $direct ? [] : ['atribusi' => 'spj', 'perlu_konfirmasi' => true]),
+            ]);
+        }
+    }
+
+    /** Jam trip OSPOD → UTC. Teks tanpa offset dianggap waktu OSPOD (WIB). */
+    private function tripTime(?string $value): ?Carbon
+    {
+        return $value ? Carbon::parse($value, config('services.ospod.timezone', 'Asia/Jakarta'))->utc() : null;
+    }
+
+    private function normalizePlate(?string $plate): string
+    {
+        return preg_replace('/(CAM)?$/', '', preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $plate)), 1);
     }
 
     public function recomputeMonth(int $driverId, string $period): ?DriverMonthlyScore

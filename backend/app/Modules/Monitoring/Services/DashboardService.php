@@ -430,8 +430,8 @@ class DashboardService
             + Driver::query()->whereIn('syop_driver_id', $driverIds)->pluck('name', 'syop_driver_id')->all();
         $branches = Branch::query()->pluck('code', 'id');
 
-        // Driver yang punya event tetapi belum punya trip PWA: jarak diambil dari McEasy (per plat di event).
-        $needPlates = $events->filter(fn ($ev, $id) => ! isset($trips[$id]))->flatten()->pluck('plate')->filter()->unique()->values()->all();
+        // Driver yang punya event di luar trip PWA (belum ada trip, atau alert tanpa SPJ): jarak dari McEasy (per plat di event).
+        $needPlates = $events->filter(fn ($ev, $id) => ! isset($trips[$id]) || $ev->contains(fn ($e) => ! $e->id_dsd))->flatten()->pluck('plate')->filter()->unique()->values()->all();
         $kmByPlate = $needPlates === [] ? [] : $this->mceasy->distanceByPlate($needPlates, $from, $to);
 
         return $driverIds->map(function ($driverId) use ($trips, $events, $cfg, $names, $branches, $kmByPlate) {
@@ -439,8 +439,9 @@ class DashboardService
             $ev = $events[$driverId] ?? collect();
             $km = (float) $g->sum('km');
             $source = 'trips';
-            if ($km <= 0 && $ev->isNotEmpty()) {
-                $km = (float) $ev->pluck('plate')->filter()->unique()->sum(fn ($p) => $kmByPlate[$p] ?? 0);
+            $gpsKm = (float) $ev->pluck('plate')->filter()->unique()->sum(fn ($p) => $kmByPlate[$p] ?? 0);
+            if ($gpsKm > $km) {
+                $km = $gpsKm;
                 $source = 'mceasy';
             }
             $points = $ev->sum(fn ($e) => (float) ($cfg['types'][$e->type]['points'] ?? 0));
