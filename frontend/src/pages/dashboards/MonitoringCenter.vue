@@ -265,6 +265,7 @@
                       prepend-icon="mdi-video-outline"
                       size="x-small"
                       variant="tonal"
+                      @click="clip = { show: true, url: a.video_url, title: a.title }"
                     >{{ t('lg.mon.videoAvailable') }}</v-chip>
 
                     <v-chip v-if="a.detail?.perlu_konfirmasi" class="mt-1 ml-1" size="x-small" variant="outlined">{{ t('lg.mon.needsConfirm') }}</v-chip>
