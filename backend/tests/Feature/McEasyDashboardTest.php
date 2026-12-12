@@ -68,6 +68,33 @@ class McEasyDashboardTest extends TestCase
         $this->assertEquals(250, $d['top'][0]['km']);
     }
 
+    public function test_driver_ranking_lists_alert_only_drivers_as_estimates(): void
+    {
+        Cache::flush();
+        config(['telematics.vendors.mceasy.token' => 'fake', 'telematics.vendors.mceasy.plates' => 'B 1 TES']);
+        $month = now()->subMonth()->startOfMonth();
+        \App\Modules\DriverScoring\Models\DriverScoreEvent::query()->create([
+            'source' => 'vendor', 'external_id' => 'mcn-test-rank', 'syop_driver_id' => 2586, 'plate' => 'B 1 TES', 'type' => 'harsh_braking',
+            'category' => 'safety', 'level' => 1, 'occurred_at' => $month->copy()->addDays(3), 'review_status' => 'NEW',
+        ]);
+        Http::fake([
+            '*/vehicles/statuses' => Http::response(['data' => [['vehicleId' => 11, 'licensePlate' => 'B 1 TES', 'lastPacket' => now()->toIso8601String()]]]),
+            '*/trips*' => Http::response(['data' => ['totalMovingTripDistance' => 400.0, 'totalMovingTripDuration' => '08:00:00', 'totalHourStop' => '01:00:00', 'summaryTrips' => []]]),
+        ]);
+        $role = \App\Modules\MasterData\Models\Role::create(['name' => 'logistik_ho']);
+        $role->permissions()->attach(\App\Modules\MasterData\Models\Permission::firstOrCreate(['name' => 'driver-score.view']));
+        $this->actingAs(User::factory()->create(['role_id' => $role->id]), 'sanctum');
+
+        $r = $this->getJson('/api/v1/driver-scoring/ranking?period='.$month->format('Y-m'))->assertOk()->json();
+
+        $row = collect($r['data'])->firstWhere('syop_driver_id', 2586);
+        $this->assertNotNull($row);
+        $this->assertTrue($row['provisional']);
+        $this->assertNull($row['rank']);
+        $this->assertSame('ESTIMATE', $row['status']);
+        $this->assertSame(1, $r['summary']['estimated_drivers']);
+    }
+
     public function test_unconfigured_returns_unavailable(): void
     {
         config(['telematics.vendors.mceasy.token' => null]);

@@ -10,6 +10,7 @@ use App\Modules\DriverScoring\Models\DriverTripScore;
 use App\Modules\DriverScoring\Services\DriverScoringService;
 use App\Modules\DriverScoring\Services\ScoringDefaults;
 use App\Modules\MasterData\Models\Branch;
+use App\Modules\Monitoring\Services\DashboardService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -17,7 +18,7 @@ use Illuminate\Validation\Rule;
 
 class DriverScoringController extends Controller
 {
-    public function __construct(private readonly DriverScoringService $service) {}
+    public function __construct(private readonly DriverScoringService $service, private readonly DashboardService $dashboard) {}
 
     private function period(Request $request): string
     {
@@ -51,6 +52,18 @@ class DriverScoringController extends Controller
             ->values();
 
         $start = Carbon::createFromFormat('Y-m-d', $period.'-01')->startOfDay();
+
+        // Driver yang punya event alert tetapi belum punya skor bulanan resmi: tampil sebagai ESTIMASI di bawah peringkat.
+        $branchFilter = $request->user()->isBranchScoped() ? (int) $request->user()->branch_id : ($request->filled('branch_id') ? (int) $request->query('branch_id') : null);
+        $settings = $this->service->settingsFor($start);
+        $estimates = $this->dashboard->alertDriverScores($branchFilter, $start, $start->copy()->endOfMonth())
+            ->reject(fn ($d) => $rows->contains('syop_driver_id', $d['syop_driver_id']))->filter(fn ($d) => $d['events'] > 0)->sortBy('score')->values()
+            ->map(fn ($d) => [
+                'rank' => null, 'syop_driver_id' => $d['syop_driver_id'], 'driver_name' => $d['name'], 'branch' => $d['branch'], 'trips' => 0, 'km' => $d['km'],
+                'scores' => ['safety' => $d['score']], 'final_score' => $d['score'], 'grade' => $this->service->grade((float) $d['score'], $settings), 'ranked' => false,
+                'event_count' => $d['events'], 'has_zero_tolerance' => false, 'status' => 'ESTIMATE', 'provisional' => true, 'pending' => $d['pending'], 'km_source' => $d['km_source'],
+            ]);
+        $data = $data->concat($estimates)->values();
         $pending = $this->scoped(DriverScoreEvent::query()->where('review_status', DriverScoreEvent::NEW)
             ->whereBetween('occurred_at', [$start, $start->copy()->endOfMonth()]), $request)->count();
 
@@ -63,6 +76,7 @@ class DriverScoringController extends Controller
                 'average_score' => $ranked->isEmpty() ? null : round($ranked->avg('final_score'), 1),
                 'grade_distribution' => collect(['A', 'B', 'C', 'D', 'E'])->mapWithKeys(fn ($g) => [$g => $ranked->where('grade', $g)->count()]),
                 'pending_events' => $pending,
+                'estimated_drivers' => $estimates->count(),
                 'zero_tolerance' => $rows->where('has_zero_tolerance', true)->count(),
                 'total_km' => round($rows->sum('km')),
                 'finalized' => $rows->isNotEmpty() && $rows->every(fn ($r) => $r->status === DriverMonthlyScore::FINAL),

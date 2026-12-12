@@ -183,13 +183,23 @@
           <template #item.rank="{ item }">
             <span v-if="item.rank" class="font-weight-bold">{{ item.rank }}</span>
 
-            <v-tooltip v-else :text="t('driverScoring.insufficient', { km: 300 })">
+            <v-tooltip v-else :text="item.provisional ? t('driverScoring.estimateHint') : t('driverScoring.insufficient', { km: 300 })">
               <template #activator="{ props: tip }"><v-icon v-bind="tip" color="grey" icon="mdi-minus-circle-outline" size="small" /></template>
             </v-tooltip>
           </template>
 
           <template #item.driver_name="{ item }">
             <router-link class="font-weight-medium text-decoration-none" :to="`/driver-scoring/${item.syop_driver_id}?period=${period}`">{{ item.driver_name }}</router-link>
+
+            <v-tooltip v-if="item.provisional" :text="t('driverScoring.estimateHint')">
+              <template #activator="{ props: tip }"><v-chip
+                v-bind="tip"
+                class="ml-2"
+                color="warning"
+                size="x-small"
+                variant="tonal"
+              >{{ t('driverScoring.estimate') }}</v-chip></template>
+            </v-tooltip>
 
             <v-tooltip v-if="item.has_zero_tolerance" :text="t('driverScoring.zeroToleranceHint')">
               <template #activator="{ props: tip }"><v-icon

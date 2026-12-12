@@ -404,6 +404,18 @@ class DashboardService
     }
 
     /**
+     * Skor safety estimasi per driver di rentang bebas (mis. satu bulan) dari event alert (VALID + belum direview),
+     * dengan jarak trip PWA atau, bila belum ada, GPS McEasy. Dipakai ranking Penilaian Driver untuk driver
+     * yang belum punya skor bulanan resmi.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function alertDriverScores(?int $branchId, Carbon $from, Carbon $to): Collection
+    {
+        return $this->weeklyDriverScores($branchId, $from, $to, $this->scoring->settingsFor($from));
+    }
+
+    /**
      * Skor safety mingguan per driver = 100 − poin event VALID (safety+behavior) ÷ max(km, lantai) × 100 × skala.
      *
      * @param  array<string, mixed>  $cfg
