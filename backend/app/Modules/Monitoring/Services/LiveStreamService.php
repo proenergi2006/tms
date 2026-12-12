@@ -4,6 +4,7 @@ namespace App\Modules\Monitoring\Services;
 
 use App\Models\User;
 use App\Modules\Fleet\Models\Fleet;
+use App\Modules\Monitoring\Models\Alert;
 use App\Modules\Monitoring\Models\TelematicsDevice;
 use App\Modules\Monitoring\Telematics\TelematicsProvider;
 use Illuminate\Support\Carbon;
@@ -67,51 +68,73 @@ class LiveStreamService
     }
 
     /**
-     * Unit yang kameranya didaftarkan di .env, beserta status online dari McEasy.
+     * Unit yang kameranya didaftarkan di .env, beserta status online dari McEasy dan jumlah alert terbuka.
      *
-     * @return array<int, array{plate: string, online: bool, last_seen_at: string|null}>
+     * @return array<int, array{plate: string, online: bool, last_seen_at: string|null, open_alerts: int}>
      */
     public function cameras(User $user): array
     {
         $config = (array) config('telematics.vendors.mceasy');
-        $list = [];
+        $pairs = [];
         foreach (explode(',', (string) ($config['cameras'] ?? '')) as $pair) {
             [$plate, $imei] = array_pad(array_map('trim', explode('=', $pair, 2)), 2, '');
-            if ($plate === '' || $imei === '') {
-                continue;
+            if ($plate !== '' && $imei !== '') {
+                $pairs[$plate] = $imei;
             }
-            if ($user->isBranchScoped() && (int) Fleet::query()->where('plate_number', $plate)->value('branch_id') !== (int) $user->branch_id) {
-                continue;
-            }
+        }
+        if ($pairs === []) {
+            return [];
+        }
 
-            $seen = $this->lastSeen($config, $imei);
+        if ($user->isBranchScoped()) {
+            $allowed = Fleet::query()->whereIn('plate_number', array_keys($pairs))->where('branch_id', $user->branch_id)->pluck('plate_number')->all();
+            $pairs = array_intersect_key($pairs, array_flip($allowed));
+        }
+
+        $lastSeen = $this->lastSeenByImei($config);
+        $alerts = Alert::query()->where('status', '!=', 'CLOSED')->whereIn('plate', array_keys($pairs))
+            ->selectRaw('plate, count(*) as total')->groupBy('plate')->pluck('total', 'plate');
+
+        $list = [];
+        foreach ($pairs as $plate => $imei) {
+            $seen = $lastSeen[$imei] ?? null;
             $list[] = [
                 'plate' => $plate,
                 'online' => $seen !== null && Carbon::parse($seen)->gt(now()->subMinutes(15)),
                 'last_seen_at' => $seen,
+                'open_alerts' => (int) ($alerts[$plate] ?? 0),
             ];
         }
 
         return $list;
     }
 
-    /** Waktu paket terakhir perangkat menurut McEasy (cache 60 dtk; gagal = null). */
-    private function lastSeen(array $config, string $imei): ?string
+    /**
+     * Paket terakhir semua perangkat menurut McEasy, SATU permintaan (cache 60 dtk), dikunci per IMEI.
+     *
+     * @param  array<string, mixed>  $config
+     * @return array<string, string>
+     */
+    private function lastSeenByImei(array $config): array
     {
         if (empty($config['token']) || empty($config['base_url'])) {
-            return null;
+            return [];
         }
 
-        return Cache::remember("mceasy.last-seen.{$imei}", 60, function () use ($config, $imei) {
+        return Cache::remember('mceasy.last-seen', 60, function () use ($config) {
             try {
-                $r = Http::withToken((string) $config['token'])->acceptJson()->timeout(8)
-                    ->get(rtrim((string) $config['base_url'], '/').'/vehicles/'.rawurlencode($imei).'/status');
+                $r = Http::withToken((string) $config['token'])->acceptJson()->timeout(20)
+                    ->get(rtrim((string) $config['base_url'], '/').'/vehicles/statuses');
+                if (! $r->successful()) {
+                    return [];
+                }
 
-                return $r->successful() ? (string) $r->json('data.lastPacket') : '';
+                return collect((array) $r->json('data'))->filter(fn ($v) => is_array($v) && ! empty($v['imei']) && ! empty($v['lastPacket']))
+                    ->mapWithKeys(fn ($v) => [(string) $v['imei'] => (string) $v['lastPacket']])->all();
             } catch (Throwable) {
-                return '';
+                return [];
             }
-        }) ?: null;
+        });
     }
 
     /**

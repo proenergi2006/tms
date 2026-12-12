@@ -136,13 +136,18 @@ class McEasyPullTest extends TestCase
 
     public function test_camera_list_reports_online_status(): void
     {
-        config(['telematics.vendors.mceasy.cameras' => 'B 1 TES=867000000000001', 'telematics.vendors.mceasy.token' => 'fake']);
-        Http::fake(['*/vehicles/867000000000001/status' => Http::response(['data' => ['lastPacket' => now()->subMinutes(2)->toIso8601String()]])]);
+        config(['telematics.vendors.mceasy.cameras' => 'B 1 TES=867000000000001,B 2 TES=555', 'telematics.vendors.mceasy.token' => 'fake']);
+        Http::fake(['*/vehicles/statuses' => Http::response(['data' => [
+            ['imei' => '867000000000001', 'lastPacket' => now()->subMinutes(2)->toIso8601String()],
+            ['imei' => '999', 'lastPacket' => now()->toIso8601String()],
+        ]])]);
 
         $list = app(LiveStreamService::class)->cameras(User::factory()->make(['id' => 1, 'branch_id' => null]));
 
         $this->assertSame('B 1 TES', $list[0]['plate']);
         $this->assertTrue($list[0]['online']);
+        $this->assertFalse($list[1]['online']); // IMEI tidak muncul di McEasy
+        Http::assertSentCount(1); // satu permintaan untuk semua unit
     }
 
     public function test_pull_does_nothing_without_token(): void
