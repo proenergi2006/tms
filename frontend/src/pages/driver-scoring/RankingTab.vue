@@ -108,7 +108,7 @@
 
     <v-progress-linear v-if="loading" class="mb-3" indeterminate />
 
-    <v-alert v-else-if="!summary || summary.drivers === 0" type="info" variant="tonal">{{ t('driverScoring.noData') }}</v-alert>
+    <v-alert v-else-if="!summary || result.data.length === 0" type="info" variant="tonal">{{ t('driverScoring.noData') }}</v-alert>
 
     <template v-else>
       <v-row dense>
