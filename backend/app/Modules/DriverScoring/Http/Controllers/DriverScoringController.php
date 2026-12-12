@@ -53,6 +53,19 @@ class DriverScoringController extends Controller
 
         $start = Carbon::createFromFormat('Y-m-d', $period.'-01')->startOfDay();
 
+        // Kolom Event: "dihitung" = Valid dan terikat trip driver periode ini (yang memotong skor); "total" = semua Valid.
+        $end = $start->copy()->endOfMonth();
+        $driverIds = $rows->pluck('syop_driver_id');
+        $valid = DriverScoreEvent::query()->where('review_status', DriverScoreEvent::VALID);
+        $totals = (clone $valid)->whereIn('syop_driver_id', $driverIds)->whereBetween('occurred_at', [$start, $end])
+            ->selectRaw('syop_driver_id, count(*) as n')->groupBy('syop_driver_id')->pluck('n', 'syop_driver_id');
+        $tripIds = DriverTripScore::query()->where('period', $period)->whereIn('syop_driver_id', $driverIds)->get(['id_dsd', 'syop_driver_id'])->pluck('syop_driver_id', 'id_dsd');
+        $scored = (clone $valid)->whereIn('id_dsd', $tripIds->keys())->pluck('id_dsd')->countBy(fn ($idDsd) => $tripIds[$idDsd]);
+        $data = $data->map(fn ($r) => array_merge($r, [
+            'event_count' => $r['status'] === DriverMonthlyScore::FINAL ? $r['event_count'] : (int) ($totals[$r['syop_driver_id']] ?? 0),
+            'scored_events' => (int) ($scored[$r['syop_driver_id']] ?? 0),
+        ]));
+
         // Driver yang punya event alert tetapi belum punya skor bulanan resmi: tampil sebagai ESTIMASI di bawah peringkat.
         $branchFilter = $request->user()->isBranchScoped() ? (int) $request->user()->branch_id : ($request->filled('branch_id') ? (int) $request->query('branch_id') : null);
         $settings = $this->service->settingsFor($start);
@@ -61,7 +74,7 @@ class DriverScoringController extends Controller
             ->map(fn ($d) => [
                 'rank' => null, 'syop_driver_id' => $d['syop_driver_id'], 'driver_name' => $d['name'], 'branch' => $d['branch'], 'trips' => 0, 'km' => $d['km'],
                 'scores' => ['safety' => $d['score']], 'final_score' => $d['score'], 'grade' => $this->service->grade((float) $d['score'], $settings), 'ranked' => false,
-                'event_count' => $d['events'], 'has_zero_tolerance' => false, 'status' => 'ESTIMATE', 'provisional' => true, 'pending' => $d['pending'], 'km_source' => $d['km_source'],
+                'event_count' => $d['events'], 'scored_events' => $d['events'], 'has_zero_tolerance' => false, 'status' => 'ESTIMATE', 'provisional' => true, 'pending' => $d['pending'], 'km_source' => $d['km_source'],
             ]);
         $data = $data->concat($estimates)->values();
         $pending = $this->scoped(DriverScoreEvent::query()->where('review_status', DriverScoreEvent::NEW)

@@ -95,6 +95,28 @@ class McEasyDashboardTest extends TestCase
         $this->assertSame(1, $r['summary']['estimated_drivers']);
     }
 
+    public function test_ranking_separates_scored_events_from_total_valid_events(): void
+    {
+        $role = \App\Modules\MasterData\Models\Role::create(['name' => 'logistik_ho']);
+        $role->permissions()->attach(\App\Modules\MasterData\Models\Permission::firstOrCreate(['name' => 'driver-score.view']));
+        $this->actingAs(User::factory()->create(['role_id' => $role->id]), 'sanctum');
+        $at = now()->startOfMonth()->addDays(2);
+        $month = $at->format('Y-m');
+        \App\Modules\DriverScoring\Models\DriverMonthlyScore::query()->create(['syop_driver_id' => 77, 'period' => $month, 'driver_name' => 'BUDI', 'trips' => 1, 'km' => 32, 'status' => 'PROVISIONAL', 'event_count' => 0]);
+        \App\Modules\DriverScoring\Models\DriverTripScore::query()->create(['id_dsd' => 9001, 'no_spj' => 'SPJ-1', 'syop_driver_id' => 77, 'period' => $month, 'started_at' => $at, 'km' => 32]);
+        foreach ([9001, null, null] as $i => $idDsd) {
+            \App\Modules\DriverScoring\Models\DriverScoreEvent::query()->create([
+                'source' => 'vendor', 'external_id' => "cnt-{$i}", 'syop_driver_id' => 77, 'id_dsd' => $idDsd, 'type' => 'harsh_braking',
+                'category' => 'safety', 'level' => 1, 'occurred_at' => $at, 'review_status' => 'VALID',
+            ]);
+        }
+
+        $row = $this->getJson('/api/v1/driver-scoring/ranking?period='.$month)->assertOk()->json('data.0');
+
+        $this->assertSame(1, $row['scored_events']);
+        $this->assertSame(3, $row['event_count']);
+    }
+
     public function test_bulk_review_by_filter_and_by_ids(): void
     {
         $role = \App\Modules\MasterData\Models\Role::create(['name' => 'logistik_ho']);

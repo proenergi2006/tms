@@ -47,7 +47,7 @@
     ...visibleCategories.value.map(c => ({ title: t(`driverScoring.category.${c}`), key: `cat_${c}`, align: 'center', sortable: false })),
     { title: t('driverScoring.col.final'), key: 'final_score', align: 'center' },
     { title: t('driverScoring.col.grade'), key: 'grade', align: 'center' },
-    { title: t('driverScoring.col.events'), key: 'event_count', align: 'end' },
+    { title: t('driverScoring.col.eventsScored'), key: 'event_count', align: 'end' },
     { title: t('driverScoring.col.status'), key: 'status' },
   ])
 
@@ -209,6 +209,12 @@
                 icon="mdi-alert-octagon"
                 size="small"
               /></template>
+            </v-tooltip>
+          </template>
+
+          <template #item.event_count="{ item }">
+            <v-tooltip :text="t(item.provisional ? 'driverScoring.eventsEstimateHint' : 'driverScoring.eventsScoredHint', { s: item.scored_events, n: item.event_count })">
+              <template #activator="{ props: tip }"><span v-bind="tip"><strong>{{ item.scored_events }}</strong> <span class="text-medium-emphasis">/ {{ item.event_count }}</span></span></template>
             </v-tooltip>
           </template>
 
