@@ -12,6 +12,7 @@
   const start = ref('')
   const end = ref('')
   const url = ref(null)
+  const webUrl = ref(null)
   const message = ref('')
   const loading = ref(false)
 
@@ -34,6 +35,7 @@
     try {
       const { data } = await logisticsApi.videoHistory({ plate: plate.value, channel: channel.value, start: `${start.value}:00`, end: `${end.value}:00` })
       url.value = data.data.url
+      webUrl.value = data.data.web_url
       if (!url.value) {
         message.value = data.data.reason === 'no_device' ? 'Unit ini belum terdaftar kameranya.' : 'Alamat riwayat video belum diatur di server.'
       }
@@ -134,6 +136,27 @@
       type="warning"
       variant="tonal"
     >{{ message }}</v-alert>
+
+    <v-alert
+      v-if="webUrl"
+      class="mt-3"
+      density="compact"
+      type="info"
+      variant="tonal"
+    >
+      Rekaman juga bisa dibuka langsung di McEasy (perlu login akun McEasy). Pilih
+      <b>{{ plate }}</b>, channel <b>{{ channel }}</b>, waktu <b>{{ start.replace('T', ' ') }}</b> sampai <b>{{ end.replace('T', ' ') }}</b>
+      .
+      <div class="mt-2">
+        <v-btn
+          color="primary"
+          :href="webUrl"
+          prepend-icon="mdi-open-in-new"
+          rel="noopener"
+          target="_blank"
+        >Buka di McEasy</v-btn>
+      </div>
+    </v-alert>
 
     <iframe
       v-if="url"

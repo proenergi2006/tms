@@ -40,6 +40,8 @@ return [
             'live_url_template' => env('TELEMATICS_MCEASY_LIVE_URL'),
             'live_type' => env('TELEMATICS_MCEASY_LIVE_TYPE', 'iframe'),
             // Opsional; kosong = diturunkan dari live_url_template (/webview/livestream → /webview/video-history).
+            // Halaman web McEasy (butuh login) untuk tombol "Buka di McEasy".
+            'web_history_url' => env('TELEMATICS_MCEASY_WEB_HISTORY_URL', 'https://pro-energi.mceasy.com/video-history/'),
             'history_url_template' => env('TELEMATICS_MCEASY_HISTORY_URL'),
             // Door (DVC-A1/D1) dianggap man hole HANYA bila sensor pintu terpasang di man hole.
             'door_as_manhole' => (bool) env('TELEMATICS_MCEASY_DOOR_AS_MANHOLE', false),

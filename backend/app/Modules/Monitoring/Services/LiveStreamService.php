@@ -70,7 +70,7 @@ class LiveStreamService
     /**
      * Alamat riwayat video (rekaman di kartu SD unit). Akses dicatat seperti siaran langsung.
      *
-     * @return array{url: string|null, reason: string|null}
+     * @return array{url: string|null, reason: string|null, web_url: string|null}
      */
     public function historyFor(User $user, string $plate, int $channel, Carbon $start, Carbon $end): array
     {
@@ -89,7 +89,7 @@ class LiveStreamService
 
         Log::info('camera.history', ['user_id' => $user->id, 'plate' => $plate, 'channel' => $channel, 'from' => $start->toDateTimeString(), 'to' => $end->toDateTimeString(), 'available' => $url !== null]);
 
-        return ['url' => $url, 'reason' => $reason];
+        return ['url' => $url, 'reason' => $reason, 'web_url' => config('telematics.vendors.mceasy.web_history_url') ?: null];
     }
 
     /**
