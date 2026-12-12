@@ -4,6 +4,7 @@
   import { branchesApi } from '@/api/masterData'
   import { useAuthStore } from '@/stores/auth'
   import { periodOptions } from '@/utils/driverScoring'
+  import McEasyDashboard from '../mceasy-dashboard/McEasyDashboard.vue'
   import ControlTower from './ControlTower.vue'
   import CustomerBoard from './CustomerBoard.vue'
   import FleetBoard from './FleetBoard.vue'
@@ -22,6 +23,7 @@
     { value: 'safety', key: 'Safety', icon: 'mdi-shield-account-outline', color: '#ff7a00' },
     { value: 'fleet', key: 'Fleet', icon: 'mdi-truck-outline', color: '#16a34a' },
     { value: 'customer', key: 'Customer', icon: 'mdi-handshake-outline', color: '#7c3aed' },
+    { value: 'mceasy', key: 'Mceasy', icon: 'mdi-satellite-uplink', color: '#0d47a1' },
   ]
   const branches = ref([])
   const branchId = ref(auth.isBranchScoped ? auth.branchId : null)
@@ -114,6 +116,8 @@
         @simulation="simulation = $event"
       />
 
+      <McEasyDashboard v-else-if="tab === 'mceasy'" :key="`x${branchId}`" :branch-id="branchId" />
+
       <CustomerBoard
         v-else
         :key="`c${branchId}${period}`"
@@ -130,7 +134,7 @@
 .lg-tiles {
   display: grid;
   gap: 12px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 @media (max-width: 1200px) {

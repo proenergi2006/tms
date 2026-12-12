@@ -108,7 +108,7 @@
 <template>
   <div>
     <div class="d-flex align-center flex-wrap ga-2 mb-2">
-      <h2 class="text-h5">Dashboard McEasy</h2>
+      <span class="text-medium-emphasis text-body-2">Data dari API McEasy, diperbarui otomatis tiap 2 menit.</span>
       <v-spacer />
 
       <v-btn
