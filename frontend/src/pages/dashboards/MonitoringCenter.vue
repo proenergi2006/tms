@@ -20,6 +20,16 @@
   const { t } = useI18n()
   const auth = useAuthStore()
   const clip = ref({ show: false, url: '', title: '' })
+
+  // Tautan klip vendor cepat kedaluwarsa: minta yang segar ke server tiap diputar.
+  async function playClip (a) {
+    clip.value = { show: true, url: '', title: a.title }
+    try {
+      clip.value.url = (await logisticsApi.alertVideo(a.id)).data.data.url ?? a.video_url
+    } catch {
+      clip.value.url = a.video_url
+    }
+  }
   const canLive = computed(() => auth.hasPermission('camera.live'))
   const live = ref({ show: false, plate: '', driver: '', phone: '', reference: '' })
   function openLive (plate, driver, phone, reference) {
@@ -265,7 +275,7 @@
                       prepend-icon="mdi-video-outline"
                       size="x-small"
                       variant="tonal"
-                      @click="clip = { show: true, url: a.video_url, title: a.title }"
+                      @click="playClip(a)"
                     >{{ t('lg.mon.videoAvailable') }}</v-chip>
 
                     <v-chip v-if="a.detail?.perlu_konfirmasi" class="mt-1 ml-1" size="x-small" variant="outlined">{{ t('lg.mon.needsConfirm') }}</v-chip>
@@ -400,7 +410,7 @@
             color="info"
             prepend-icon="mdi-play-circle-outline"
             variant="tonal"
-            @click="clip = { show: true, url: sel.video_url, title: sel.title }"
+            @click="playClip(sel)"
           >{{ t('lg.mon.watchVideo') }}</v-btn>
 
           <v-btn

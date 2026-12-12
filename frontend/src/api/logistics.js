@@ -11,6 +11,7 @@ export const logisticsApi = {
   videoHistory: params => api.get('/monitoring/video-history', { params }),
   cameras: () => api.get('/monitoring/cameras'),
   liveStream: plate => api.get('/monitoring/live-stream', { params: { plate } }),
+  alertVideo: id => api.get(`/alerts/${id}/video`),
   alerts: params => api.get('/alerts', { params }),
   ackAlert: id => api.post(`/alerts/${id}/acknowledge`),
   handleAlert: (id, note) => api.post(`/alerts/${id}/handle`, { note }),

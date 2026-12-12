@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Fleet\Models\Fleet;
 use App\Modules\Monitoring\Models\Alert;
 use App\Modules\Monitoring\Models\TelematicsDevice;
+use App\Modules\Monitoring\Telematics\McEasyProvider;
 use App\Modules\Monitoring\Telematics\TelematicsProvider;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -65,6 +66,23 @@ class LiveStreamService
             'last_seen_at' => $device?->last_seen_at,
             'streams' => $streams,
         ];
+    }
+
+    /**
+     * Alamat klip alert yang masih berlaku. Tautan bawaan vendor kedaluwarsa, jadi diminta ulang
+     * ke vendor tiap diputar; bila gagal, dipakai tautan tersimpan.
+     */
+    public function freshAlertVideo(Alert $alert): ?string
+    {
+        $config = config('telematics.vendors.mceasy');
+        if (is_array($config) && $alert->plate && $alert->video_url && ! empty($alert->detail['mceasy_alert_code'])) {
+            $url = (new McEasyProvider($config))->freshVideoUrl($alert->plate, $alert->occurred_at);
+            if ($url !== null && $url !== $alert->video_url) {
+                $alert->forceFill(['video_url' => $url])->save();
+            }
+        }
+
+        return $alert->video_url ?: null;
     }
 
     /**

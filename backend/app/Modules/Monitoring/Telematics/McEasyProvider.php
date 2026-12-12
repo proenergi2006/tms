@@ -230,6 +230,35 @@ class McEasyProvider extends CanonicalProvider
         return array_values($latest);
     }
 
+    /**
+     * Tautan klip dari McEasy berupa URL S3 bertanda tangan yang cepat kedaluwarsa. Ambil ulang
+     * notifikasi di sekitar waktu kejadian dan kembalikan tautan segar untuk alert tersebut.
+     */
+    public function freshVideoUrl(string $plate, Carbon $at): ?string
+    {
+        $base = rtrim((string) ($this->config['base_url'] ?? ''), '/');
+        $token = (string) ($this->config['token'] ?? '');
+        if ($base === '' || $token === '') {
+            return null;
+        }
+
+        $from = $at->copy()->setTimezone('Asia/Jakarta')->subMinutes(3);
+        $best = null;
+        $gap = PHP_INT_MAX;
+        foreach ($this->fetchNotifications($base, $token, [$plate], $from, $from->copy()->addMinutes(6)) as $item) {
+            if (($item['plate'] ?? null) !== $plate || empty($item['video_url']) || empty($item['time'])) {
+                continue;
+            }
+            $diff = abs(Carbon::parse($item['time'])->diffInSeconds($at, false));
+            if ($diff <= 90 && $diff < $gap) {
+                $gap = $diff;
+                $best = $item['video_url'];
+            }
+        }
+
+        return $best;
+    }
+
     /** @param array<int, string> $plates @return array<int, array<string, mixed>> */
     private function fetchNotifications(string $base, string $token, array $plates, Carbon $from, Carbon $to): array
     {

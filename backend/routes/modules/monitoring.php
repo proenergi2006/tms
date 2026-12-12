@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('permission:dashboard.view')->group(function () {
     Route::get('dashboards/{pillar}', [MonitoringController::class, 'dashboard']);
     Route::get('alerts', [MonitoringController::class, 'alertIndex']);
+    Route::get('alerts/{id}/video', [MonitoringController::class, 'alertVideo'])->whereNumber('id');
     Route::get('monitoring/geofences', [MonitoringSettingsController::class, 'geofences']);
     Route::get('monitoring/settings', [MonitoringSettingsController::class, 'settings']);
     Route::get('monitoring/routes', [RouteController::class, 'index']);

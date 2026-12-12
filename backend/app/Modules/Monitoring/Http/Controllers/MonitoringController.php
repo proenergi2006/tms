@@ -125,6 +125,12 @@ class MonitoringController extends Controller
         return response()->json(['data' => $page->items(), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()]]);
     }
 
+    /** GET /alerts/{id}/video — tautan klip yang masih berlaku (diminta ulang ke vendor). */
+    public function alertVideo(Request $request, int $id)
+    {
+        return response()->json(['data' => ['url' => $this->live->freshAlertVideo($this->findAlert($request, $id))]]);
+    }
+
     private function findAlert(Request $request, int $id): Alert
     {
         $q = Alert::query();
