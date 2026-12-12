@@ -11,6 +11,7 @@ use App\Modules\MasterData\Models\Driver;
 use App\Modules\Monitoring\Services\AlertService;
 use App\Modules\Monitoring\Services\RouteService;
 use App\Modules\Monitoring\Services\TripFactsService;
+use App\Support\OspodTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -102,12 +103,13 @@ class DriverScoringService
             return null;
         }
 
-        $started = Carbon::parse($trip['mulai_at']);
+        $started = OspodTime::parse($trip['mulai_at']);
+        $period = $started->copy()->setTimezone(OspodTime::zone())->format('Y-m'); // periode mengikuti bulan lokal
         $settings = $this->settingsFor($started);
         $branchId = Driver::query()->where('syop_driver_id', $driverId)->value('branch_id');
         $fact = app(TripFactsService::class)->upsert($trip, $branchId);
         $sop = $trip['sop'] ?? [];
-        $endAt = Carbon::parse($trip['sampai_pool_at'] ?? $trip['selesai_at'] ?? $trip['mulai_at']);
+        $endAt = OspodTime::parse($trip['sampai_pool_at'] ?? $trip['selesai_at'] ?? $trip['mulai_at']);
         $isFinal = ! empty($trip['sampai_pool_at']) || (! empty($trip['selesai_at']) && Carbon::parse($trip['selesai_at'])->lte(now()->subDay()));
 
         $candidates = [];
@@ -147,6 +149,10 @@ class DriverScoringService
 
         $created = 0;
         foreach ($candidates as $c) {
+            $c['occurred_at'] = OspodTime::parse($c['occurred_at'])->toIso8601String();
+            // Event lama yang tersimpan bergeser zona waktu dibetulkan jamnya saja (hasil review tetap).
+            DriverScoreEvent::query()->where('source', 'pwa')->where('external_id', $c['external_id'])->get()
+                ->each(fn (DriverScoreEvent $e) => $e->update(['occurred_at' => Carbon::parse($c['occurred_at'])]));
             $created += $this->ingestEvent('pwa', $c['external_id'], [
                 'syop_driver_id' => $driverId, 'id_dsd' => $trip['id_dsd'], 'no_spj' => $trip['no_spj'], 'plate' => $trip['kendaraan_plat'],
                 'type' => $c['type'], 'occurred_at' => $c['occurred_at'], 'latitude' => $c['latitude'], 'longitude' => $c['longitude'],
@@ -157,7 +163,7 @@ class DriverScoringService
         DriverTripScore::query()->updateOrCreate(['id_dsd' => $trip['id_dsd']], [
             'no_spj' => $trip['no_spj'], 'nomor_do' => $trip['nomor_do'], 'customer' => $trip['customer'],
             'syop_driver_id' => $driverId, 'driver_name' => $trip['driver']['nama'], 'branch_id' => $branchId, 'plate' => $trip['kendaraan_plat'],
-            'period' => $started->format('Y-m'), 'started_at' => $started, 'km' => $trip['km'], 'ping_count' => $trip['ping_count'],
+            'period' => $period, 'started_at' => $started, 'km' => $trip['km'], 'ping_count' => $trip['ping_count'],
             'metrics' => [
                 'sop' => $sop, 'rest_hours' => $trip['rest_hours_before_shift'], 'night' => $trip['is_night_driving'],
                 'mulai_at' => $trip['mulai_at'], 'selesai_at' => $trip['selesai_at'], 'sampai_pool_at' => $trip['sampai_pool_at'], 'final' => $isFinal,
@@ -345,8 +351,8 @@ class DriverScoringService
             return;
         }
         $m = $trip->metrics ?? [];
-        $from = $this->tripTime($m['mulai_at'] ?? null) ?? $trip->started_at->copy();
-        $to = $this->tripTime($m['sampai_pool_at'] ?? $m['selesai_at'] ?? null) ?? $from->copy()->addHours(24)->min(now());
+        $from = OspodTime::parse($m['mulai_at'] ?? null) ?? $trip->started_at->copy();
+        $to = OspodTime::parse($m['sampai_pool_at'] ?? $m['selesai_at'] ?? null) ?? $from->copy()->addHours(24)->min(now());
 
         $events = DriverScoreEvent::query()->whereNull('id_dsd')->where('source', '!=', 'pwa')->whereBetween('occurred_at', [$from, $to])->get()
             ->filter(fn ($e) => $this->normalizePlate($e->plate) === $plate);
@@ -364,12 +370,6 @@ class DriverScoringService
                 'detail' => array_merge($e->detail ?? [], $direct ? [] : ['atribusi' => 'spj', 'perlu_konfirmasi' => true]),
             ]);
         }
-    }
-
-    /** Jam trip OSPOD → UTC. Teks tanpa offset dianggap waktu OSPOD (WIB). */
-    private function tripTime(?string $value): ?Carbon
-    {
-        return $value ? Carbon::parse($value, config('services.ospod.timezone', 'Asia/Jakarta'))->utc() : null;
     }
 
     private function normalizePlate(?string $plate): string

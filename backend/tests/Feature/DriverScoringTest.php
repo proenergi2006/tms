@@ -93,6 +93,22 @@ class DriverScoringTest extends TestCase
         $this->assertLessThan(100, DriverTripScore::query()->where('id_dsd', 5001)->first()->scores['safety']);
     }
 
+    public function test_sync_converts_ospod_wib_times_to_app_timezone(): void
+    {
+        $utc = now()->utc()->subHours(8)->startOfMinute();
+        $wib = fn ($t) => $t->copy()->setTimezone('Asia/Jakarta')->toIso8601String();
+        $alert = DriverScoreEvent::query()->create([
+            'source' => 'vendor', 'external_id' => 'tz', 'syop_driver_id' => 77, 'plate' => 'B 1 TES', 'type' => 'harsh_braking',
+            'category' => 'safety', 'level' => 1, 'occurred_at' => $utc->copy()->addMinutes(30), 'review_status' => 'VALID',
+        ]);
+
+        $this->sync([$this->trip(['mulai_at' => $wib($utc), 'selesai_at' => $wib($utc->copy()->addHour()), 'sampai_pool_at' => $wib($utc->copy()->addHour()), 'events' => []])]);
+
+        $this->assertSame($utc->toDateTimeString(), TripFact::query()->where('id_dsd', 5001)->first()->started_at->toDateTimeString());
+        $this->assertSame($utc->toDateTimeString(), DriverTripScore::query()->where('id_dsd', 5001)->first()->started_at->toDateTimeString());
+        $this->assertSame(5001, (int) $alert->fresh()->id_dsd);
+    }
+
     public function test_sync_creates_events_trip_and_monthly_score_with_review_gate(): void
     {
         $branch = Branch::create(['code' => 'B'.uniqid(), 'name' => 'Cabang '.uniqid()]);

@@ -2,8 +2,8 @@
 
 namespace App\Modules\Monitoring\Services;
 
+use App\Support\OspodTime;
 use App\Modules\Monitoring\Models\TripFact;
-use Illuminate\Support\Carbon;
 
 /**
  * Fakta per trip untuk dashboard (Customer Experience, Fleet) — diisi dari
@@ -22,7 +22,7 @@ class TripFactsService
 
         $f = $trip['facts'] ?? [];
         $t = $f['t'] ?? [];
-        $at = fn (?string $v) => $v ? Carbon::parse($v) : null;
+        $at = fn (?string $v) => OspodTime::parse($v);
         $sop = $trip['sop'] ?? [];
 
         $origin = $trip['terminal'] ?? null;
@@ -32,7 +32,7 @@ class TripFactsService
             'origin' => $origin, 'destination' => $destination, 'route_id' => $this->routes->match($origin, $destination)?->id,
             'no_spj' => $trip['no_spj'] ?? null, 'nomor_do' => $trip['nomor_do'] ?? null, 'customer' => $trip['customer'] ?? null,
             'branch_id' => $branchId, 'syop_driver_id' => $trip['driver']['syop_driver_id'] ?? null, 'plate' => $trip['kendaraan_plat'] ?? null,
-            'capacity_kl' => $trip['kapasitas_kl'] ?? null, 'started_at' => Carbon::parse($trip['mulai_at']),
+            'capacity_kl' => $trip['kapasitas_kl'] ?? null, 'started_at' => OspodTime::parse($trip['mulai_at']),
             'tiba_terminal_at' => $at($t['tiba_terminal'] ?? null), 'selesai_muat_at' => $at($t['selesai_muat'] ?? null),
             'tiba_customer_at' => $at($t['tiba_customer'] ?? null), 'mulai_bongkar_at' => $at($t['mulai_bongkar'] ?? null),
             'selesai_at' => $at($t['selesai'] ?? null), 'sampai_pool_at' => $at($t['sampai_pool'] ?? null),

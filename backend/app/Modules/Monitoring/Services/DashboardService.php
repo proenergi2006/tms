@@ -30,6 +30,7 @@ use App\Modules\Monitoring\Models\VehiclePosition;
 use App\Modules\Monitoring\Models\VehicleState;
 use App\Modules\Shipment\Services\ShipmentService;
 use App\Modules\SyopIntegration\Contracts\SyopDataProviderInterface;
+use App\Support\OspodTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Throwable;
@@ -343,7 +344,11 @@ class DashboardService
 
         $weekEvents = $this->safetyEvents($branchId, $ws, $ws->copy()->endOfWeek());
         $fatigue = $weekEvents->filter(fn ($e) => str_starts_with($e->type, 'dms_fatigue'));
-        $night = $fatigue->filter(fn ($e) => $e->occurred_at->hour >= 22 || $e->occurred_at->hour < 6);
+        $night = $fatigue->filter(function ($e) {
+            $hour = $e->occurred_at->copy()->setTimezone(OspodTime::zone())->hour; // jam malam menurut waktu lokal
+
+            return $hour >= 22 || $hour < 6;
+        });
 
         $trend = collect(range(7, 0))->map(function ($i) use ($branchId, $ws) {
             $s = $ws->copy()->subWeeks($i);
