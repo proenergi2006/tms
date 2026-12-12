@@ -22,6 +22,8 @@ Route::middleware('permission:dashboard.view')->group(function () {
     Route::get('monitoring/live-map', [MonitoringController::class, 'liveMap']);
     Route::get('monitoring/trail-units', [MonitoringController::class, 'trailUnits']);
     Route::get('monitoring/trail', [MonitoringController::class, 'trail']);
+    Route::get('monitoring/mceasy/overview', [MonitoringController::class, 'mceasyOverview']);
+    Route::get('monitoring/mceasy/summary', [MonitoringController::class, 'mceasySummary']);
     Route::get('complaints', [ComplaintController::class, 'index']);
     Route::get('coachings', [CoachingController::class, 'index']);
 });

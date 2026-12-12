@@ -50,6 +50,7 @@ export default {
     logisticsDashboard: 'Dashboard Logistik',
     videoHistory: 'Riwayat Video',
     tripHistory: 'Riwayat Perjalanan',
+    mceasyDashboard: 'Dashboard McEasy',
     podAccounts: 'Akun POD',
     masterData: 'Master Data',
     reports: 'Laporan Profitabilitas',

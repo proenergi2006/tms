@@ -50,6 +50,7 @@ export default {
     logisticsDashboard: 'Logistics Dashboard',
     videoHistory: 'Video History',
     tripHistory: 'Trip History',
+    mceasyDashboard: 'McEasy Dashboard',
     podAccounts: 'POD Accounts',
     masterData: 'Master Data',
     reports: 'Profitability Report',

@@ -95,6 +95,7 @@
         },
         { title: t('nav.shipments'), icon: 'mdi-truck-delivery-outline', to: '/shipments', permission: 'shipment.view' },
         { title: t('nav.logisticsDashboard'), icon: 'mdi-view-dashboard-variant-outline', to: '/dashboards', permission: 'dashboard.view' },
+        { title: t('nav.mceasyDashboard'), icon: 'mdi-view-dashboard-variant-outline', to: '/mceasy-dashboard', permission: 'dashboard.view' },
         { title: t('nav.tripHistory'), icon: 'mdi-map-marker-path', to: '/trip-history', permission: 'dashboard.view' },
         { title: t('nav.videoHistory'), icon: 'mdi-history', to: '/video-history', permission: 'camera.live' },
         { title: t('nav.driverScoring'), icon: 'mdi-podium', to: '/driver-scoring', permission: 'driver-score.view' },

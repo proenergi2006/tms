@@ -8,6 +8,7 @@ use App\Modules\Monitoring\Services\AlertService;
 use App\Modules\Monitoring\Services\DashboardService;
 use App\Modules\Monitoring\Services\IntercomService;
 use App\Modules\Monitoring\Services\LiveStreamService;
+use App\Modules\Monitoring\Services\McEasyDashboardService;
 use App\Modules\Monitoring\Services\McEasyLiveMapService;
 use App\Modules\Monitoring\Services\TripTrailService;
 use Illuminate\Http\Request;
@@ -56,6 +57,20 @@ class MonitoringController extends Controller
     public function liveMap(Request $request, McEasyLiveMapService $map)
     {
         return response()->json(['data' => ['url' => $map->linkFor($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null)]]);
+    }
+
+    /** GET /monitoring/mceasy/overview?branch_id — status unit + 7 hari terakhir (tab Kendaraan/Bahan Bakar). */
+    public function mceasyOverview(Request $request, McEasyDashboardService $dash)
+    {
+        return response()->json(['data' => $dash->overview($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null)]);
+    }
+
+    /** GET /monitoring/mceasy/summary?month=YYYY-MM&branch_id — rangkuman bulanan (tab Rangkuman). */
+    public function mceasySummary(Request $request, McEasyDashboardService $dash)
+    {
+        $d = $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
+
+        return response()->json(['data' => $dash->summary($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null, $d['month'] ?? now('Asia/Jakarta')->format('Y-m'))]);
     }
 
     /** GET /monitoring/trail-units — plat yang boleh dilihat jalurnya. */
