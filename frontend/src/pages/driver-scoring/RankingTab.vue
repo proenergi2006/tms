@@ -111,6 +111,14 @@
     <v-alert v-else-if="!summary || result.data.length === 0" type="info" variant="tonal">{{ t('driverScoring.noData') }}</v-alert>
 
     <template v-else>
+      <v-alert
+        v-if="summary.interim"
+        class="mb-3"
+        density="compact"
+        type="warning"
+        variant="tonal"
+      >{{ t('driverScoring.interimHint', { km: summary.min_km_month }) }}</v-alert>
+
       <v-row dense>
         <v-col
           v-for="k in kpis"

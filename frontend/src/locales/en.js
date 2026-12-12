@@ -941,6 +941,7 @@ export default {
     chartGrade: 'Grade Distribution',
     chartBranch: 'Average Score by Branch',
     estimate: 'Alert estimate',
+    interimHint: 'Interim figures: no driver has reached {km} km this month, so the average score, grade distribution and branch scores use every driver with a score. No ranks are assigned yet.',
     eventsScoredHint: '{s} Valid events happened during trips and count toward the score, out of {n} Valid events this month. Events outside trips do not reduce the score.',
     eventsEstimateHint: '{n} events are used for this estimate, including unreviewed ones.',
     estimateHint: 'No official monthly score yet (no PWA trips). The safety score is estimated from alert events, including unreviewed ones, using McEasy GPS distance. Not ranked.',

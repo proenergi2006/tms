@@ -80,23 +80,33 @@ class DriverScoringController extends Controller
         $pending = $this->scoped(DriverScoreEvent::query()->where('review_status', DriverScoreEvent::NEW)
             ->whereBetween('occurred_at', [$start, $start->copy()->endOfMonth()]), $request)->count();
 
+        // Belum ada driver berperingkat (jarak < minimum): rata-rata, grade, dan cabang memakai semua skor resmi
+        // yang ada, ditandai sementara. Peringkat tetap mengikuti aturan jarak minimum.
+        $scoredRows = $rows->whereNotNull('final_score');
+        $interim = $ranked->isEmpty() && $scoredRows->isNotEmpty();
+        $basis = $interim ? $scoredRows : $ranked;
+
         return response()->json([
             'period' => $period,
             'summary' => [
                 'drivers' => $rows->count(),
                 'ranked' => $ranked->count(),
                 'insufficient_data' => $rows->count() - $ranked->count(),
-                'average_score' => $ranked->isEmpty() ? null : round($ranked->avg('final_score'), 1),
-                'grade_distribution' => collect(['A', 'B', 'C', 'D', 'E'])->mapWithKeys(fn ($g) => [$g => $ranked->where('grade', $g)->count()]),
+                'average_score' => $basis->isEmpty() ? null : round($basis->avg('final_score'), 1),
+                'grade_distribution' => collect(['A', 'B', 'C', 'D', 'E'])->mapWithKeys(fn ($g) => [$g => $basis->where('grade', $g)->count()]),
+                'interim' => $interim,
+                'min_km_month' => $settings['min_km_month'],
                 'pending_events' => $pending,
                 'estimated_drivers' => $estimates->count(),
                 'zero_tolerance' => $rows->where('has_zero_tolerance', true)->count(),
                 'total_km' => round($rows->sum('km')),
                 'finalized' => $rows->isNotEmpty() && $rows->every(fn ($r) => $r->status === DriverMonthlyScore::FINAL),
-                'branches' => $rows->groupBy('branch_id')->map(fn ($g, $id) => [
-                    'branch' => $branches[$id] ?? '-', 'drivers' => $g->count(),
-                    'average_score' => ($g->where('ranked', true)->whereNotNull('final_score')->isEmpty()) ? null : round($g->where('ranked', true)->avg('final_score'), 1),
-                ])->values(),
+                'branches' => $rows->groupBy('branch_id')->map(function ($g, $id) use ($branches, $interim) {
+                    $b = $g->whereNotNull('final_score');
+                    $b = $interim ? $b : $b->where('ranked', true);
+
+                    return ['branch' => $branches[$id] ?? '-', 'drivers' => $g->count(), 'average_score' => $b->isEmpty() ? null : round($b->avg('final_score'), 1)];
+                })->values(),
             ],
             'data' => $data,
         ]);

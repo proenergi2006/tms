@@ -941,6 +941,7 @@ export default {
     chartGrade: 'Sebaran Grade',
     chartBranch: 'Rata-rata Skor per Cabang',
     estimate: 'Estimasi alert',
+    interimHint: 'Angka sementara: belum ada driver yang mencapai {km} km bulan ini, sehingga rata-rata skor, sebaran grade, dan skor cabang dihitung dari semua driver yang punya skor. Peringkat belum diberikan.',
     eventsScoredHint: '{s} event Valid terjadi selama trip dan dihitung ke skor, dari total {n} event Valid bulan ini. Event di luar trip tidak mengurangi skor.',
     eventsEstimateHint: '{n} event dipakai untuk estimasi ini, termasuk yang belum direview.',
     estimateHint: 'Belum punya skor bulanan resmi (belum ada trip PWA). Skor safety diperkirakan dari event alert, termasuk yang belum direview, dengan jarak GPS McEasy. Tidak masuk peringkat.',

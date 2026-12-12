@@ -113,6 +113,14 @@ class McEasyDashboardTest extends TestCase
 
         $row = $this->getJson('/api/v1/driver-scoring/ranking?period='.$month)->assertOk()->json('data.0');
 
+        // Belum ada yang berperingkat → ringkasan sementara dari skor yang ada.
+        \App\Modules\DriverScoring\Models\DriverMonthlyScore::query()->update(['final_score' => 98.67, 'grade' => 'A']);
+        $summary = $this->getJson('/api/v1/driver-scoring/ranking?period='.$month)->json('summary');
+        $this->assertTrue($summary['interim']);
+        $this->assertSame(98.7, $summary['average_score']);
+        $this->assertSame(1, $summary['grade_distribution']['A']);
+        $this->assertSame(0, $summary['ranked']);
+
         $this->assertSame(1, $row['scored_events']);
         $this->assertSame(3, $row['event_count']);
     }
