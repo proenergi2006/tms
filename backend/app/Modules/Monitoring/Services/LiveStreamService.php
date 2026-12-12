@@ -68,6 +68,31 @@ class LiveStreamService
     }
 
     /**
+     * Alamat riwayat video (rekaman di kartu SD unit). Akses dicatat seperti siaran langsung.
+     *
+     * @return array{url: string|null, reason: string|null}
+     */
+    public function historyFor(User $user, string $plate, int $channel, Carbon $start, Carbon $end): array
+    {
+        $fleet = Fleet::query()->where('plate_number', $plate)->first();
+        abort_if($fleet && $user->isBranchScoped() && $fleet->branch_id && (int) $fleet->branch_id !== (int) $user->branch_id, 403, 'Unit ini bukan milik cabang Anda.');
+
+        $device = $this->configuredCamera($plate) ?? TelematicsDevice::query()->where('plate', $plate)->first();
+        $url = null;
+        $reason = $device ? 'not_configured' : 'no_device';
+        if ($device && is_array($config = config("telematics.vendors.{$device->vendor}"))) {
+            /** @var TelematicsProvider $provider */
+            $provider = new $config['adapter']($config);
+            $url = $provider->videoHistoryUrl($device, $channel, $start, $end);
+            $reason = $url === null ? 'not_configured' : null;
+        }
+
+        Log::info('camera.history', ['user_id' => $user->id, 'plate' => $plate, 'channel' => $channel, 'from' => $start->toDateTimeString(), 'to' => $end->toDateTimeString(), 'available' => $url !== null]);
+
+        return ['url' => $url, 'reason' => $reason];
+    }
+
+    /**
      * Unit yang kameranya didaftarkan di .env, beserta status online dari McEasy dan jumlah alert terbuka.
      *
      * @return array<int, array{plate: string, online: bool, last_seen_at: string|null, open_alerts: int}>

@@ -48,6 +48,7 @@ export default {
     shipments: 'Pengiriman',
     driverScoring: 'Penilaian Driver',
     logisticsDashboard: 'Dashboard Logistik',
+    videoHistory: 'Riwayat Video',
     podAccounts: 'Akun POD',
     masterData: 'Master Data',
     reports: 'Laporan Profitabilitas',

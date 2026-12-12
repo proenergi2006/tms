@@ -57,6 +57,22 @@ class MonitoringController extends Controller
         return response()->json(['data' => ['url' => $map->linkFor($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null)]]);
     }
 
+    /** GET /monitoring/video-history?plate&channel&start&end — waktu setempat, maksimal 6 jam. */
+    public function videoHistory(Request $request)
+    {
+        $data = $request->validate([
+            'plate' => ['required', 'string', 'max:20'],
+            'channel' => ['required', 'integer', 'between:1,8'],
+            'start' => ['required', 'date'],
+            'end' => ['required', 'date', 'after:start'],
+        ]);
+        $start = \Illuminate\Support\Carbon::parse($data['start']);
+        $end = \Illuminate\Support\Carbon::parse($data['end']);
+        abort_if($start->diffInMinutes($end) > 360, 422, 'Rentang waktu maksimal 6 jam.');
+
+        return response()->json(['data' => $this->live->historyFor($request->user(), $data['plate'], (int) $data['channel'], $start, $end)]);
+    }
+
     /** GET /monitoring/cameras — unit berkamera + status online. */
     public function cameras(Request $request)
     {

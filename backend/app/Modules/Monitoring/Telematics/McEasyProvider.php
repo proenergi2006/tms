@@ -319,6 +319,30 @@ class McEasyProvider extends CanonicalProvider
         return false;
     }
 
+    /**
+     * Halaman riwayat video McEasy (Trackvision /webview/video-history). Alamat dasar dan token
+     * diturunkan dari TELEMATICS_MCEASY_LIVE_URL, atau diisi sendiri lewat TELEMATICS_MCEASY_HISTORY_URL.
+     */
+    public function videoHistoryUrl(TelematicsDevice $device, int $channel, Carbon $start, Carbon $end): ?string
+    {
+        $template = (string) ($this->config['history_url_template'] ?? '');
+        if ($template === '') {
+            $template = str_replace('/webview/livestream', '/webview/video-history', (string) ($this->config['live_url_template'] ?? ''));
+        }
+        if ($template === '' || ! str_contains($template, '/webview/video-history')) {
+            return null;
+        }
+
+        $parts = parse_url(str_replace(['{device_id}', '{plate}'], [rawurlencode($device->device_id), rawurlencode($device->plate)], $template));
+        parse_str($parts['query'] ?? '', $query);
+        $query = array_merge($query, [
+            'imei' => $device->device_id, 'channel' => $channel,
+            'startTime' => $start->format('Y-m-d\TH:i:s'), 'endTime' => $end->format('Y-m-d\TH:i:s'),
+        ]);
+
+        return ($parts['scheme'] ?? 'https').'://'.($parts['host'] ?? '').($parts['path'] ?? '').'?'.http_build_query($query);
+    }
+
     public function sendVoice(TelematicsDevice $device, string $text): bool
     {
         return false;

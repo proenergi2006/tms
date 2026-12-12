@@ -80,6 +80,11 @@ class CanonicalProvider implements TelematicsProvider
         return $streams;
     }
 
+    public function videoHistoryUrl(TelematicsDevice $device, int $channel, Carbon $start, Carbon $end): ?string
+    {
+        return null;
+    }
+
     public function voiceSupported(): bool
     {
         return ! empty($this->config['base_url']) && (bool) ($this->config['voice_enabled'] ?? false);

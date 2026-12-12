@@ -39,6 +39,12 @@ interface TelematicsProvider
      */
     public function liveStreams(TelematicsDevice $device): array;
 
+    /**
+     * Alamat tampilan riwayat video (rekaman di kartu SD unit) untuk satu channel dan rentang waktu
+     * (waktu setempat), atau null bila vendor tidak mendukung.
+     */
+    public function videoHistoryUrl(TelematicsDevice $device, int $channel, Carbon $start, Carbon $end): ?string;
+
     /** Apakah vendor punya endpoint pesan suara (TTS) ke speaker unit. */
     public function voiceSupported(): bool;
 

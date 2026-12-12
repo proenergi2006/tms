@@ -39,6 +39,8 @@ return [
             'cameras' => env('TELEMATICS_MCEASY_CAMERAS'),
             'live_url_template' => env('TELEMATICS_MCEASY_LIVE_URL'),
             'live_type' => env('TELEMATICS_MCEASY_LIVE_TYPE', 'iframe'),
+            // Opsional; kosong = diturunkan dari live_url_template (/webview/livestream → /webview/video-history).
+            'history_url_template' => env('TELEMATICS_MCEASY_HISTORY_URL'),
             // Door (DVC-A1/D1) dianggap man hole HANYA bila sensor pintu terpasang di man hole.
             'door_as_manhole' => (bool) env('TELEMATICS_MCEASY_DOOR_AS_MANHOLE', false),
             // Ubah pemetaan event_id McEasy → kode kanonik; '' = abaikan event itu. Mis. [24 => 'camera_blocked', 26 => '']

@@ -150,6 +150,21 @@ class McEasyPullTest extends TestCase
         Http::assertSentCount(1); // satu permintaan untuk semua unit
     }
 
+    public function test_video_history_url_is_built_from_live_url(): void
+    {
+        config([
+            'telematics.vendors.mceasy.cameras' => 'B 1 TES=867000000000001',
+            'telematics.vendors.mceasy.live_url_template' => 'https://x.mceasy.test/webview/livestream?imei={device_id}&token=abc',
+        ]);
+
+        $r = app(LiveStreamService::class)->historyFor(User::factory()->make(['id' => 1]), 'B 1 TES', 3, now()->setTime(8, 0), now()->setTime(9, 0));
+
+        parse_str(parse_url($r['url'], PHP_URL_QUERY), $q);
+        $this->assertStringStartsWith('https://x.mceasy.test/webview/video-history?', $r['url']);
+        $this->assertSame(['867000000000001', '3', 'abc'], [$q['imei'], $q['channel'], $q['token']]);
+        $this->assertSame(now()->format('Y-m-d').'T08:00:00', $q['startTime']);
+    }
+
     public function test_pull_does_nothing_without_token(): void
     {
         config(['telematics.vendors.mceasy.token' => null]);

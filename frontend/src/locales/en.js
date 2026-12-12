@@ -48,6 +48,7 @@ export default {
     shipments: 'Shipments',
     driverScoring: 'Driver Scorecard',
     logisticsDashboard: 'Logistics Dashboard',
+    videoHistory: 'Video History',
     podAccounts: 'POD Accounts',
     masterData: 'Master Data',
     reports: 'Profitability Report',

@@ -386,6 +386,14 @@
           >{{ t('lg.live.button') }}</v-btn>
 
           <v-btn
+            v-if="canLive && sel.plate"
+            class="mb-2 mr-1"
+            prepend-icon="mdi-history"
+            :to="{ path: '/video-history', query: { plate: sel.plate, at: sel.occurred_at } }"
+            variant="tonal"
+          >Riwayat video</v-btn>
+
+          <v-btn
             v-if="sel.video_url"
             class="mb-2"
             color="info"
