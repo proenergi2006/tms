@@ -76,7 +76,7 @@ class LiveStreamService
     {
         $config = config('telematics.vendors.mceasy');
         if (is_array($config) && $alert->plate && $alert->video_url && ! empty($alert->detail['mceasy_alert_code'])) {
-            $url = (new McEasyProvider($config))->freshVideoUrl($alert->plate, $alert->occurred_at);
+            $url = (new McEasyProvider($config))->freshVideoUrl($alert->plate, $alert->occurred_at, (int) $alert->detail['mceasy_alert_code']);
             if ($url !== null && $url !== $alert->video_url) {
                 $alert->forceFill(['video_url' => $url])->save();
             }

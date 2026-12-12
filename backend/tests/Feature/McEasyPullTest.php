@@ -193,12 +193,16 @@ class McEasyPullTest extends TestCase
         Http::fake(['*/notifications*' => Http::response(['data' => ['paginated_result' => [[
             'alertCode' => 23, 'licensePlate' => 'B 1 TES - CAM', 'date' => $at->copy()->setTimezone('UTC')->toIso8601String(),
             'video' => ['https://new.test/fresh.mp4'],
+        ], [
+            'alertCode' => 24, 'licensePlate' => 'B 1 TES - CAM', 'date' => $at->copy()->setTimezone('UTC')->toIso8601String(),
+            'video' => ['https://other.test/wrong.mp4'],
         ]], ], 'metadata' => ['total_page' => 1]])]);
 
         $url = app(LiveStreamService::class)->freshAlertVideo($alert);
 
         $this->assertSame('https://new.test/fresh.mp4', $url);
         $this->assertSame('https://new.test/fresh.mp4', $alert->fresh()->video_url);
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'startDate='.rawurlencode($at->copy()->setTimezone('UTC')->subMinutes(3)->format('Y-m-d\TH:i:s.000\Z'))));
     }
 
     public function test_pull_does_nothing_without_token(): void

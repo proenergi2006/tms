@@ -234,7 +234,7 @@ class McEasyProvider extends CanonicalProvider
      * Tautan klip dari McEasy berupa URL S3 bertanda tangan yang cepat kedaluwarsa. Ambil ulang
      * notifikasi di sekitar waktu kejadian dan kembalikan tautan segar untuk alert tersebut.
      */
-    public function freshVideoUrl(string $plate, Carbon $at): ?string
+    public function freshVideoUrl(string $plate, Carbon $at, ?int $alertCode = null): ?string
     {
         $base = rtrim((string) ($this->config['base_url'] ?? ''), '/');
         $token = (string) ($this->config['token'] ?? '');
@@ -242,16 +242,20 @@ class McEasyProvider extends CanonicalProvider
             return null;
         }
 
-        $from = $at->copy()->setTimezone('Asia/Jakarta')->subMinutes(3);
+        // Jendela dikirim dalam UTC (akhiran Z): jam WIB dengan Z meleset 7 jam dan hasilnya kosong.
+        $from = $at->copy()->setTimezone('UTC')->subMinutes(3);
         $best = null;
         $gap = PHP_INT_MAX;
         foreach ($this->fetchNotifications($base, $token, [$plate], $from, $from->copy()->addMinutes(6)) as $item) {
             if (($item['plate'] ?? null) !== $plate || empty($item['video_url']) || empty($item['time'])) {
                 continue;
             }
+            // Beberapa alert bisa terjadi di detik yang sama (mis. kode 90 dan 91): kode yang sama didahulukan.
+            $same = $alertCode === null || (int) ($item['detail']['mceasy_alert_code'] ?? 0) === $alertCode;
             $diff = abs(Carbon::parse($item['time'])->diffInSeconds($at, false));
-            if ($diff <= 90 && $diff < $gap) {
-                $gap = $diff;
+            $score = $diff + ($same ? 0 : 1000);
+            if ($diff <= 90 && $score < $gap) {
+                $gap = $score;
                 $best = $item['video_url'];
             }
         }
