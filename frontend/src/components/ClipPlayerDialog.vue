@@ -56,7 +56,14 @@
     v.play().catch(() => {})
   }
 
-  watch(open, v => (v ? play() : stop()))
+  // Alamat bisa terisi setelah dialog terbuka (tautan segar diminta ke server dulu).
+  watch([open, () => props.url], ([isOpen, url]) => {
+    if (isOpen && url) {
+      play()
+    } else if (!isOpen) {
+      stop()
+    }
+  })
   onBeforeUnmount(stop)
 </script>
 
@@ -71,7 +78,10 @@
       </v-card-title>
 
       <v-card-text>
-        <div class="clip-frame"><video ref="videoEl" controls playsinline /></div>
+        <div class="clip-frame">
+          <video ref="videoEl" controls playsinline />
+          <div v-if="!url" class="clip-wait">Mengambil video…</div>
+        </div>
 
         <v-alert
           v-if="failed"
@@ -95,6 +105,7 @@
 </template>
 
 <style scoped>
-.clip-frame { background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; }
+.clip-frame { position: relative; background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 16 / 9; }
+.clip-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; background: rgba(0, 0, 0, .6); }
 .clip-frame video { width: 100%; height: 100%; background: #000; }
 </style>
