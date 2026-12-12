@@ -171,6 +171,44 @@ class DriverScoringController extends Controller
         return response()->json($event->refresh());
     }
 
+    /**
+     * POST /driver-scoring/events/bulk-review — review banyak event sekaligus.
+     * Dua cara: `ids` (centang, maks 500) atau `filter` {period, type?, syop_driver_id?} untuk SEMUA event berstatus NEW yang cocok (maks 5000).
+     */
+    public function bulkReview(Request $request)
+    {
+        $data = $request->validate([
+            'status' => ['required', Rule::in([DriverScoreEvent::VALID, DriverScoreEvent::FALSE_ALARM, DriverScoreEvent::EXCLUDED])],
+            'note' => ['nullable', 'string', 'max:500', Rule::requiredIf(fn () => in_array($request->input('status'), [DriverScoreEvent::FALSE_ALARM, DriverScoreEvent::EXCLUDED], true))],
+            'ids' => ['nullable', 'array', 'max:500', 'required_without:filter'],
+            'ids.*' => ['integer'],
+            'filter' => ['nullable', 'array', 'required_without:ids'],
+            'filter.period' => ['required_with:filter', 'date_format:Y-m'],
+            'filter.type' => ['nullable', 'string', 'max:60'],
+            'filter.syop_driver_id' => ['nullable', 'integer'],
+        ]);
+
+        $query = $this->scoped(DriverScoreEvent::query(), $request);
+        if (! empty($data['ids'])) {
+            $query->whereIn('id', $data['ids']);
+        } else {
+            $f = $data['filter'];
+            $start = Carbon::createFromFormat('Y-m-d', $f['period'].'-01')->startOfDay();
+            $query->where('review_status', DriverScoreEvent::NEW)->whereBetween('occurred_at', [$start, $start->copy()->endOfMonth()]);
+            if (! empty($f['type'])) {
+                $query->where('type', $f['type']);
+            }
+            if (! empty($f['syop_driver_id'])) {
+                $query->where('syop_driver_id', (int) $f['syop_driver_id']);
+            }
+            $query->limit(5000);
+        }
+
+        $result = $this->service->bulkReview($query->get(), $data['status'], $data['note'] ?? null, $request->user());
+
+        return response()->json($result);
+    }
+
     /** GET /driver-scoring/config */
     public function config(Request $request)
     {

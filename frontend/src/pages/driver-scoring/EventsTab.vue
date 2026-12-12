@@ -75,6 +75,54 @@
     return parts.join(' · ') || '-'
   }
 
+  // Review massal: centang baris, atau terapkan ke semua event Baru yang cocok dengan filter
+  const selected = ref([])
+  const bulkDialog = ref(false)
+  const bulkMode = ref('ids')
+  const bulkChoice = ref('FALSE_ALARM')
+  const bulkNote = ref('')
+  const bulkError = ref('')
+  const bulkSaving = ref(false)
+  const bulkResult = ref('')
+  const bulkResultShown = computed({ get: () => bulkResult.value !== '', set: v => {
+    if (!v) bulkResult.value = ''
+  } })
+  const bulkCount = computed(() => (bulkMode.value === 'ids' ? selected.value.length : total.value))
+  const selectable = computed(() => canReview.value && status.value === 'NEW')
+  watch([status, type, () => props.period], () => {
+    selected.value = []
+  })
+
+  function openBulk (mode) {
+    bulkMode.value = mode
+    bulkNote.value = ''
+    bulkError.value = ''
+    bulkDialog.value = true
+  }
+
+  async function saveBulk () {
+    if (bulkChoice.value !== 'VALID' && !bulkNote.value.trim()) {
+      bulkError.value = t('driverScoring.review.note')
+
+      return
+    }
+    bulkSaving.value = true
+    try {
+      const body = { status: bulkChoice.value, note: bulkNote.value || null }
+      if (bulkMode.value === 'ids') body.ids = selected.value
+      else body.filter = { period: props.period, ...(type.value ? { type: type.value } : {}) }
+      const { data } = await driverScoringApi.bulkReview(body)
+      bulkResult.value = t('driverScoring.bulk.done', { u: data.updated, s: data.skipped })
+      bulkDialog.value = false
+      selected.value = []
+      await load()
+    } catch (error_) {
+      bulkError.value = error_.response?.data?.message ?? 'Error'
+    } finally {
+      bulkSaving.value = false
+    }
+  }
+
   // Dialog review
   const dialog = ref(false)
   const target = ref(null)
@@ -133,16 +181,40 @@
           max-width="280"
           :placeholder="t('driverScoring.review.allType')"
         />
+
+        <v-spacer />
+
+        <template v-if="selectable">
+          <v-btn
+            v-if="selected.length > 0"
+            color="primary"
+            prepend-icon="mdi-check-all"
+            size="small"
+            variant="flat"
+            @click="openBulk('ids')"
+          >{{ t('driverScoring.bulk.selected', { n: selected.length }) }}</v-btn>
+
+          <v-btn
+            :disabled="total === 0"
+            prepend-icon="mdi-playlist-check"
+            size="small"
+            variant="tonal"
+            @click="openBulk('filter')"
+          >{{ t('driverScoring.bulk.all') }} ({{ total }})</v-btn>
+        </template>
       </div>
 
       <v-data-table-server
+        v-model="selected"
         v-model:items-per-page="perPage"
         v-model:page="page"
         density="compact"
         :headers="headers"
+        item-value="id"
         :items="items"
         :items-length="total"
         :loading="loading"
+        :show-select="selectable"
         @update:options="load"
       >
         <template #item.occurred_at="{ item }">{{ formatDateTime(item.occurred_at) }}</template>
@@ -201,6 +273,39 @@
         </template>
       </v-data-table-server>
     </v-card>
+
+    <v-snackbar v-model="bulkResultShown" color="success" timeout="6000">{{ bulkResult }}</v-snackbar>
+
+    <v-dialog v-model="bulkDialog" max-width="480">
+      <v-card>
+        <v-card-title>{{ t('driverScoring.bulk.title') }}</v-card-title>
+
+        <v-card-text>
+          <div class="mb-3">{{ bulkMode === 'ids' ? t('driverScoring.bulk.selected', { n: selected.length }) : t('driverScoring.bulk.allHint', { n: total, type: type ? t('driverScoring.bulk.typeSuffix', { x: t(`driverScoring.type.${type}`) }) : '' }) }}</div>
+
+          <v-btn-toggle
+            v-model="bulkChoice"
+            class="mb-3"
+            color="primary"
+            density="compact"
+            mandatory
+            variant="outlined"
+          >
+            <v-btn value="VALID">{{ t('driverScoring.review.valid') }}</v-btn>
+            <v-btn value="FALSE_ALARM">{{ t('driverScoring.review.falseAlarm') }}</v-btn>
+            <v-btn value="EXCLUDED">{{ t('driverScoring.review.excluded') }}</v-btn>
+          </v-btn-toggle>
+
+          <v-textarea v-model="bulkNote" :error-messages="bulkError" :label="t('driverScoring.review.note')" rows="2" />
+        </v-card-text>
+
+        <v-card-actions>
+          <v-spacer />
+          <v-btn @click="bulkDialog = false">{{ t('common.cancel') }}</v-btn>
+          <v-btn color="primary" :loading="bulkSaving" variant="flat" @click="saveBulk">{{ t('driverScoring.bulk.confirm', { n: bulkCount }) }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <v-dialog v-model="dialog" max-width="460">
       <v-card v-if="target">

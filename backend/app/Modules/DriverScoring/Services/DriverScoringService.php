@@ -236,6 +236,41 @@ class DriverScoringService
         return ['ok' => true];
     }
 
+    /**
+     * Review banyak event sekaligus. Event di periode yang skornya sudah FINAL dilewati. Trip terkait
+     * dihitung ulang sekali di akhir (bukan per event).
+     *
+     * @param  iterable<DriverScoreEvent>  $events
+     * @return array{updated: int, skipped: int}
+     */
+    public function bulkReview(iterable $events, string $status, ?string $note, User $user): array
+    {
+        $final = DriverMonthlyScore::query()->where('status', DriverMonthlyScore::FINAL)->get(['syop_driver_id', 'period'])
+            ->mapWithKeys(fn ($m) => ["{$m->syop_driver_id}|{$m->period}" => true])->all();
+        $ids = [];
+        $dsds = [];
+        $skipped = 0;
+        foreach ($events as $e) {
+            if (isset($final["{$e->syop_driver_id}|{$e->occurred_at->format('Y-m')}"])) {
+                $skipped++;
+
+                continue;
+            }
+            $ids[] = $e->id;
+            if ($e->id_dsd) {
+                $dsds[] = (int) $e->id_dsd;
+            }
+        }
+        foreach (array_chunk($ids, 500) as $chunk) {
+            DriverScoreEvent::query()->whereIn('id', $chunk)->update(['review_status' => $status, 'review_note' => $note, 'reviewed_by' => $user->id, 'reviewed_at' => now()]);
+        }
+        if ($dsds !== []) {
+            $this->recomputeTrips(array_values(array_unique($dsds)));
+        }
+
+        return ['updated' => count($ids), 'skipped' => $skipped];
+    }
+
     // -- Perhitungan --
 
     /** @param array<int, int> $idDsds */

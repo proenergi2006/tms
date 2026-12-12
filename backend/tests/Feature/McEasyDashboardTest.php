@@ -95,6 +95,37 @@ class McEasyDashboardTest extends TestCase
         $this->assertSame(1, $r['summary']['estimated_drivers']);
     }
 
+    public function test_bulk_review_by_filter_and_by_ids(): void
+    {
+        $role = \App\Modules\MasterData\Models\Role::create(['name' => 'logistik_ho']);
+        foreach (['driver-score.view', 'driver-score.review'] as $perm) {
+            $role->permissions()->attach(\App\Modules\MasterData\Models\Permission::firstOrCreate(['name' => $perm]));
+        }
+        $this->actingAs(User::factory()->create(['role_id' => $role->id]), 'sanctum');
+        $at = now()->startOfMonth()->addDays(2);
+        $mk = fn (string $ext, string $type, string $status) => \App\Modules\DriverScoring\Models\DriverScoreEvent::query()->create([
+            'source' => 'vendor', 'external_id' => $ext, 'syop_driver_id' => 2586, 'plate' => 'B 1 TES', 'type' => $type,
+            'category' => 'safety', 'level' => 1, 'occurred_at' => $at, 'review_status' => $status,
+        ]);
+        $cam1 = $mk('a', 'camera_blocked', 'NEW');
+        $cam2 = $mk('b', 'camera_blocked', 'NEW');
+        $brake = $mk('c', 'harsh_braking', 'NEW');
+        $done = $mk('d', 'camera_blocked', 'VALID');
+
+        // Filter: semua camera_blocked yang masih NEW di bulan ini → False alarm
+        $this->postJson('/api/v1/driver-scoring/events/bulk-review', ['status' => 'FALSE_ALARM', 'note' => 'Mobil parkir', 'filter' => ['period' => $at->format('Y-m'), 'type' => 'camera_blocked']])
+            ->assertOk()->assertJson(['updated' => 2, 'skipped' => 0]);
+        $this->assertSame('FALSE_ALARM', $cam1->fresh()->review_status);
+        $this->assertSame('FALSE_ALARM', $cam2->fresh()->review_status);
+        $this->assertSame('NEW', $brake->fresh()->review_status); // jenis lain tidak tersentuh
+        $this->assertSame('VALID', $done->fresh()->review_status); // yang sudah direview tidak ditimpa
+
+        // Centang: catatan wajib untuk False alarm
+        $this->postJson('/api/v1/driver-scoring/events/bulk-review', ['status' => 'FALSE_ALARM', 'ids' => [$brake->id]])->assertStatus(422);
+        $this->postJson('/api/v1/driver-scoring/events/bulk-review', ['status' => 'VALID', 'ids' => [$brake->id]])->assertOk()->assertJson(['updated' => 1]);
+        $this->assertSame('VALID', $brake->fresh()->review_status);
+    }
+
     public function test_unconfigured_returns_unavailable(): void
     {
         config(['telematics.vendors.mceasy.token' => null]);

@@ -19,6 +19,7 @@ Route::middleware('permission:driver-score.view')->prefix('driver-scoring')->gro
 
 Route::middleware('permission:driver-score.review')->prefix('driver-scoring')->group(function () {
     Route::patch('events/{id}/review', [DriverScoringController::class, 'review'])->whereNumber('id');
+    Route::post('events/bulk-review', [DriverScoringController::class, 'bulkReview']);
     Route::post('appeals/{id}/decide', [DriverSelfController::class, 'decide'])->whereNumber('id');
 });
 
