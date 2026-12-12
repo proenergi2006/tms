@@ -59,7 +59,30 @@
     }
   }
 
+  // Peta bawaan McEasy (disematkan); peta TMS tetap tersedia untuk geofence dan penanda alert.
+  const mceasyUrl = ref(null)
+  const mapSource = ref('mceasy')
+  let mapTimer = null
+
+  async function loadMceasyMap () {
+    try {
+      mceasyUrl.value = (await logisticsApi.liveMap({ branch_id: props.branchId ?? undefined })).data.data.url
+    } catch {
+      mceasyUrl.value = null
+    }
+  }
+  const showMceasy = computed(() => !!mceasyUrl.value && mapSource.value === 'mceasy')
+  watch(() => props.branchId, loadMceasyMap)
+  watch(showMceasy, async visible => {
+    if (!visible) {
+      await nextTick()
+      map?.invalidateSize()
+    }
+  })
+
   onMounted(async () => {
+    loadMceasyMap()
+    mapTimer = setInterval(loadMceasyMap, 600_000)
     await load()
     timer = setInterval(load, 30_000)
     tick = setInterval(() => {
@@ -69,6 +92,7 @@
   onBeforeUnmount(() => {
     clearInterval(timer)
     clearInterval(tick)
+    clearInterval(mapTimer)
     map?.remove()
   })
 
@@ -241,10 +265,32 @@
       <v-row class="mt-1">
         <v-col cols="12" lg="7">
           <v-card class="pa-3">
-            <div class="text-subtitle-1 mb-2">{{ t('lg.mon.map') }}</div>
-            <div ref="mapEl" class="mc-map" />
+            <div class="d-flex align-center flex-wrap ga-2 mb-2">
+              <div class="text-subtitle-1">{{ t('lg.mon.map') }}</div>
+              <v-spacer />
 
-            <div class="d-flex flex-wrap ga-3 mt-2 text-caption">
+              <v-btn-toggle
+                v-if="mceasyUrl"
+                v-model="mapSource"
+                density="compact"
+                mandatory
+                variant="outlined"
+              >
+                <v-btn size="small" value="mceasy">Peta McEasy</v-btn>
+                <v-btn size="small" value="tms">Peta TMS</v-btn>
+              </v-btn-toggle>
+            </div>
+
+            <iframe
+              v-if="showMceasy"
+              class="mc-map"
+              :src="mceasyUrl"
+              title="Peta McEasy"
+            />
+
+            <div v-show="!showMceasy" ref="mapEl" class="mc-map" />
+
+            <div v-show="!showMceasy" class="d-flex flex-wrap ga-3 mt-2 text-caption">
               <span v-for="(c, key) in PHASE_COLOR" :key="key" class="d-flex align-center ga-1"><span class="mc-dot" :style="{ background: c }" />{{ t(`lg.mon.phase.${key}`) }}</span>
               <span class="d-flex align-center ga-1"><span class="mc-dot mc-dot--alert" />{{ t('lg.mon.criticalAlert') }}</span>
               <span class="d-flex align-center ga-1"><span class="mc-fence" />{{ t('lg.mon.geofence') }}</span>
@@ -450,6 +496,8 @@
 
 <style scoped>
 .mc-map {
+  border: 0;
+  display: block;
   border-radius: 8px;
   height: 430px;
   width: 100%;
