@@ -49,6 +49,7 @@ export default {
     driverScoring: 'Driver Scorecard',
     logisticsDashboard: 'Logistics Dashboard',
     videoHistory: 'Video History',
+    tripHistory: 'Trip History',
     podAccounts: 'POD Accounts',
     masterData: 'Master Data',
     reports: 'Profitability Report',

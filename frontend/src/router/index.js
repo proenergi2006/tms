@@ -36,6 +36,7 @@ import ShipmentDetail from '@/pages/shipments/ShipmentDetail.vue'
 import ShipmentsList from '@/pages/shipments/ShipmentsList.vue'
 import Sso from '@/pages/Sso.vue'
 import SystemLogsList from '@/pages/system-logs/SystemLogsList.vue'
+import TripHistory from '@/pages/trip-history/TripHistory.vue'
 import UsersManagement from '@/pages/users/UsersManagement.vue'
 import VideoHistory from '@/pages/video-history/VideoHistory.vue'
 import WorkOrderDetail from '@/pages/work-orders/WorkOrderDetail.vue'
@@ -85,6 +86,7 @@ const router = createRouter({
         { path: 'driver-scoring/:syopDriverId', component: DriverScoreProfile, props: true },
         { path: 'shipments', component: ShipmentsList },
         { path: 'video-history', component: VideoHistory },
+        { path: 'trip-history', component: TripHistory },
         { path: 'shipments/:id', component: ShipmentDetail, props: true },
         { path: 'pod-accounts', component: PodAccounts },
         { path: 'master-data', component: MasterDataHub },

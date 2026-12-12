@@ -9,6 +9,7 @@ use App\Modules\Monitoring\Services\DashboardService;
 use App\Modules\Monitoring\Services\IntercomService;
 use App\Modules\Monitoring\Services\LiveStreamService;
 use App\Modules\Monitoring\Services\McEasyLiveMapService;
+use App\Modules\Monitoring\Services\TripTrailService;
 use Illuminate\Http\Request;
 
 class MonitoringController extends Controller
@@ -55,6 +56,20 @@ class MonitoringController extends Controller
     public function liveMap(Request $request, McEasyLiveMapService $map)
     {
         return response()->json(['data' => ['url' => $map->linkFor($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null)]]);
+    }
+
+    /** GET /monitoring/trail-units — plat yang boleh dilihat jalurnya. */
+    public function trailUnits(Request $request, TripTrailService $trail)
+    {
+        return response()->json(['data' => $trail->units($request->user())]);
+    }
+
+    /** GET /monitoring/trail?plate&start&end — jalur perjalanan dari McEasy (maks 48 jam). */
+    public function trail(Request $request, TripTrailService $trail)
+    {
+        $d = $request->validate(['plate' => ['required', 'string', 'max:20'], 'start' => ['required', 'date'], 'end' => ['required', 'date', 'after:start']]);
+
+        return response()->json(['data' => $trail->trail($request->user(), $d['plate'], \Illuminate\Support\Carbon::parse($d['start']), \Illuminate\Support\Carbon::parse($d['end']))]);
     }
 
     /** GET /monitoring/video-history?plate&channel&start&end — waktu setempat, maksimal 6 jam. */
