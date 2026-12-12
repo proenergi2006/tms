@@ -431,7 +431,7 @@
             <span v-if="sel.response_seconds !== null"> · {{ t('lg.mon.responded', { t: mmss(sel.response_seconds) }) }}</span>
           </div>
 
-          <div v-if="sel.detail" class="text-caption text-medium-emphasis mb-2">{{ Object.entries(sel.detail).filter(([, v]) => v !== null && v !== '' && typeof v !== 'object').map(([kk, v]) => `${kk}: ${v}`).join(' · ') }}</div>
+          <div v-if="sel.detail" class="text-caption text-medium-emphasis mb-2">{{ Object.entries(sel.detail).filter(([, v]) => v !== null && v !== '' && typeof v !== 'object' && !/^https?:\/\//i.test(String(v))).map(([kk, v]) => `${kk}: ${v}`).join(' · ') }}</div>
 
           <v-btn
             v-if="canLive && sel.plate"
