@@ -49,14 +49,35 @@
     }
   }
 
+  // Tab Bahan Bakar
+  const isoDay = offset => new Date(Date.now() + 7 * 3_600_000 - offset * 86_400_000).toISOString().slice(0, 10) // tanggal WIB
+  const fuel = ref(null)
+  const fuelFrom = ref(isoDay(6))
+  const fuelTo = ref(isoDay(0))
+  async function loadFuel () {
+    loading.value = true
+    error.value = ''
+    try {
+      fuel.value = (await logisticsApi.mceasyFuel({ from: fuelFrom.value, to: fuelTo.value, branch_id: props.branchId ?? undefined })).data.data
+    } catch (error_) {
+      error.value = error_.response?.data?.message ?? 'Data BBM tidak bisa dimuat.'
+    } finally {
+      loading.value = false
+    }
+  }
+  watch([fuelFrom, fuelTo], loadFuel)
+
   watch(tab, t => {
     if (t === 'rangkuman' && !summary.value) loadSummary()
+    if (t === 'bbm' && !fuel.value) loadFuel()
   })
   watch(month, loadSummary)
   watch(() => props.branchId, () => {
     loadOverview()
     summary.value = null
+    fuel.value = null
     if (tab.value === 'rangkuman') loadSummary()
+    if (tab.value === 'bbm') loadFuel()
   })
   onMounted(() => {
     loadOverview()
@@ -87,6 +108,22 @@
   const dailyMin = computed(() => areaChart(overview.value?.daily.map(d => dayLabel(d.date)) ?? [], overview.value?.daily.map(d => d.drive_minutes) ?? [], 'Total durasi (menit)', '#1B5E20'))
   const monthsKm = computed(() => areaChart(summary.value?.months.map(m => m.label) ?? [], summary.value?.months.map(m => m.distance_km) ?? [], 'Total jarak (km)', '#0D47A1'))
   const monthsMin = computed(() => areaChart(summary.value?.months.map(m => m.label) ?? [], summary.value?.months.map(m => Math.round(m.moving_seconds / 60)) ?? [], 'Total durasi (menit)', '#1B5E20'))
+  const liters = v => (v === null || v === undefined ? '-' : `${num(v, 2)} L`)
+  const rupiah = v => (v === null || v === undefined ? '-' : `Rp ${num(v)}`)
+  function pairChart (labels, standard, actual) {
+    return {
+      series: [{ name: 'Standar (L)', data: standard }, { name: 'Aktual dari log (L)', data: actual }],
+      options: { ...baseChart(theme), colors: ['#0D47A1', '#F57C00'], plotOptions: { bar: { borderRadius: 3 } }, xaxis: { categories: labels }, dataLabels: { enabled: false } },
+    }
+  }
+  const dailyFuel = computed(() => pairChart(fuel.value?.daily.map(d => dayLabel(d.date)) ?? [], fuel.value?.daily.map(d => d.standard) ?? [], fuel.value?.daily.map(d => d.actual) ?? []))
+  const monthlyFuel = computed(() => pairChart(fuel.value?.months.map(m => m.label) ?? [], fuel.value?.months.map(m => m.standard) ?? [], fuel.value?.months.map(m => m.actual) ?? []))
+  const monthlyKml = computed(() => barChart(fuel.value?.months.map(m => m.label) ?? [], fuel.value?.months.map(m => m.kml) ?? [], 'Efisiensi aktual (km/L)', '#1B5E20'))
+  const monthlyUnits = computed(() => ({
+    series: [{ name: 'Total kendaraan jalan', data: fuel.value?.months.map(m => m.vehicles) ?? [] }, { name: 'Tidak efisien', data: fuel.value?.months.map(m => m.inefficient) ?? [] }],
+    options: { ...baseChart(theme), colors: ['#0D47A1', '#D32F2F'], xaxis: { categories: fuel.value?.months.map(m => m.label) ?? [] }, dataLabels: { enabled: false } },
+  }))
+
   const fuelChart = computed(() => {
     const u = (overview.value?.units ?? []).filter(x => x.fuel_pct !== null)
 
@@ -115,7 +152,7 @@
         icon="mdi-refresh"
         :loading="loading"
         variant="text"
-        @click="tab === 'rangkuman' ? loadSummary() : loadOverview()"
+        @click="tab === 'rangkuman' ? loadSummary() : (tab === 'bbm' ? loadFuel() : loadOverview())"
       />
     </div>
 
@@ -404,49 +441,166 @@
     </div>
 
     <!-- BAHAN BAKAR -->
-    <div v-if="tab === 'bbm' && overview?.available">
-      <v-alert
-        class="mb-4"
-        type="info"
-        variant="tonal"
-      >
-        Di sini hanya <strong>level BBM saat ini</strong> dari sensor tangki. Pemakaian dan biaya per bulan (perhitungan standar) ada di tab Rangkuman.
-        Deteksi pengisian dan anomali pengurangan hanya ada di aplikasi McEasy.
-      </v-alert>
+    <div v-if="tab === 'bbm'">
+      <div class="d-flex flex-wrap ga-2 mb-3">
+        <v-text-field
+          v-model="fuelFrom"
+          density="compact"
+          hide-details
+          label="Dari"
+          style="max-width: 200px"
+          type="date"
+        />
 
-      <v-row>
-        <v-col cols="12" lg="6">
+        <v-text-field
+          v-model="fuelTo"
+          density="compact"
+          hide-details
+          label="Sampai"
+          style="max-width: 200px"
+          type="date"
+        />
+      </div>
+
+      <template v-if="fuel?.available">
+        <div class="text-caption text-medium-emphasis mb-2">Standar = jarak GPS ÷ {{ num(fuel.standard.kml, 1) }} km/L × Rp {{ num(fuel.standard.price) }}/L. Aktual dan pengisian diambil dari log BBM TMS (Armada → unit → tab BBM).</div>
+
+        <v-row dense>
+          <v-col cols="6" md="3"><KpiCard color="primary" icon="mdi-map-marker-distance" label="Jarak Tempuh" :value="`${num(fuel.summary.distance_km, 2)} km`" /></v-col>
+
+          <v-col cols="6" md="3"><KpiCard color="info" icon="mdi-timer-outline" label="Durasi Tempuh" :value="hms(fuel.summary.drive_seconds)" /></v-col>
+
+          <v-col cols="6" md="3"><KpiCard
+            color="success"
+            icon="mdi-gas-station-outline"
+            label="BBM Standar"
+            :sub="rupiah(fuel.summary.standard_cost)"
+            :value="liters(fuel.summary.standard_liters)"
+          /></v-col>
+
+          <v-col cols="6" md="3"><KpiCard
+            color="warning"
+            icon="mdi-gas-station"
+            label="BBM Aktual (log)"
+            :sub="rupiah(fuel.summary.actual_cost)"
+            :value="liters(fuel.summary.actual_liters)"
+          /></v-col>
+
+          <v-col cols="12" md="6"><KpiCard
+            :color="fuel.summary.diff_liters === null ? 'grey' : (fuel.summary.diff_liters < 0 ? 'error' : 'success')"
+            icon="mdi-scale-balance"
+            label="Selisih Standar − Aktual"
+            :sub="fuel.summary.diff_liters === null ? 'belum ada log BBM di periode ini' : `${fuel.summary.diff_liters < 0 ? 'Boros' : 'Hemat'} · ${rupiah(fuel.summary.diff_cost)}`"
+            :value="liters(fuel.summary.diff_liters)"
+          /></v-col>
+
+          <v-col cols="6" md="3"><KpiCard
+            color="teal"
+            icon="mdi-fuel"
+            label="Total Pengisian"
+            :sub="`${num(fuel.refills.liters, 2)} L · ${fuel.refills.vehicles} kendaraan`"
+            :value="`${fuel.refills.count} kali`"
+          /></v-col>
+
+          <v-col cols="6" md="3"><KpiCard
+            color="error"
+            icon="mdi-alert-outline"
+            label="Total Pelanggaran"
+            :sub="`${fuel.violations.vehicles} kendaraan`"
+            :value="`${fuel.violations.count} kali`"
+          /></v-col>
+        </v-row>
+
+        <v-row class="mt-1">
+          <v-col cols="12" md="6">
+            <v-card class="pa-4">
+              <div class="text-subtitle-1 mb-2">Top 20 Penggunaan Bahan Bakar</div>
+              <div v-if="fuel.top_usage.length === 0" class="text-medium-emphasis">Tidak ada pemakaian di periode ini.</div>
+
+              <v-table v-else density="compact">
+                <thead><tr><th>Plat</th><th class="text-end">Jarak</th><th class="text-end">Standar</th><th class="text-end">Aktual</th></tr></thead>
+
+                <tbody>
+                  <tr v-for="r in fuel.top_usage" :key="r.plate"><td>{{ r.plate }}</td><td class="text-end">{{ num(r.distance_km, 1) }} km</td><td class="text-end">{{ liters(r.standard) }}</td><td class="text-end">{{ liters(r.actual) }}</td></tr>
+                </tbody>
+              </v-table>
+            </v-card>
+          </v-col>
+
+          <v-col cols="12" md="6">
+            <v-card class="pa-4">
+              <div class="text-subtitle-1 mb-2">Penggunaan Tidak Efisien</div>
+              <div v-if="fuel.top_inefficient.length === 0" class="text-medium-emphasis">{{ fuel.summary.actual_liters === null ? 'Perlu log BBM untuk membandingkan.' : 'Tidak ada unit yang melebihi standar.' }}</div>
+
+              <v-table v-else density="compact">
+                <thead><tr><th>Plat</th><th class="text-end">Standar</th><th class="text-end">Aktual</th><th class="text-end">Selisih</th></tr></thead>
+
+                <tbody>
+                  <tr v-for="r in fuel.top_inefficient" :key="r.plate"><td>{{ r.plate }}</td><td class="text-end">{{ liters(r.standard) }}</td><td class="text-end">{{ liters(r.actual) }}</td><td class="text-end text-error">{{ liters(r.diff) }}</td></tr>
+                </tbody>
+              </v-table>
+            </v-card>
+          </v-col>
+
+          <v-col cols="12" md="6">
+            <v-card class="pa-4">
+              <div class="text-subtitle-1 mb-2">Perbandingan Bahan Bakar Harian</div>
+              <apexchart height="260" :options="dailyFuel.options" :series="dailyFuel.series" type="bar" />
+            </v-card>
+          </v-col>
+
+          <v-col cols="12" md="6">
+            <v-card class="pa-4">
+              <div class="text-subtitle-1 mb-2">Perbandingan Bahan Bakar Bulanan</div>
+              <apexchart height="260" :options="monthlyFuel.options" :series="monthlyFuel.series" type="bar" />
+            </v-card>
+          </v-col>
+
+          <v-col cols="12" md="6">
+            <v-card class="pa-4">
+              <div class="text-subtitle-1 mb-2">Kendaraan Jalan vs Tidak Efisien</div>
+              <apexchart height="240" :options="monthlyUnits.options" :series="monthlyUnits.series" type="bar" />
+            </v-card>
+          </v-col>
+
+          <v-col cols="12" md="6">
+            <v-card class="pa-4">
+              <div class="text-subtitle-1 mb-2">Efisiensi Bahan Bakar Bulanan</div>
+              <apexchart height="240" :options="monthlyKml.options" :series="monthlyKml.series" type="bar" />
+            </v-card>
+          </v-col>
+        </v-row>
+      </template>
+
+      <v-progress-linear v-else-if="loading" indeterminate />
+
+      <v-row v-if="overview?.available" class="mt-1">
+        <v-col cols="12">
           <v-card class="pa-4">
-            <div class="text-subtitle-1 mb-2">Level BBM Saat Ini</div>
+            <div class="text-subtitle-1 mb-2">Level BBM Saat Ini (sensor tangki)</div>
             <div v-if="overview.units.every(u => u.fuel_pct === null)" class="text-medium-emphasis pa-6">Belum ada unit dengan sensor BBM.</div>
 
-            <apexchart
-              v-else
-              :height="Math.max(160, overview.units.length * 46)"
-              :options="fuelChart.options"
-              :series="fuelChart.series"
-              type="bar"
-            />
+            <template v-else>
+              <apexchart :height="Math.max(160, overview.units.length * 46)" :options="fuelChart.options" :series="fuelChart.series" type="bar" />
+
+              <v-table density="compact">
+                <thead><tr><th>Plat</th><th class="text-end">Level</th><th class="text-end">Kapasitas</th><th class="text-end">Terisi</th></tr></thead>
+
+                <tbody>
+                  <tr v-for="u in overview.units" :key="u.plate">
+                    <td>{{ u.plate }}</td>
+                    <td class="text-end">{{ u.fuel_liters === null ? '-' : `${num(u.fuel_liters, 1)} L` }}</td>
+                    <td class="text-end">{{ u.fuel_capacity === null ? '-' : `${num(u.fuel_capacity)} L` }}</td>
+                    <td class="text-end">{{ u.fuel_pct === null ? '-' : `${u.fuel_pct}%` }}</td>
+                  </tr>
+                </tbody>
+              </v-table>
+            </template>
           </v-card>
         </v-col>
 
-        <v-col cols="12" lg="6">
-          <v-card class="pa-4">
-            <div class="text-subtitle-1 mb-2">Per Unit</div>
-
-            <v-table density="compact">
-              <thead><tr><th>Plat</th><th class="text-end">Level</th><th class="text-end">Kapasitas</th><th class="text-end">Terisi</th></tr></thead>
-
-              <tbody>
-                <tr v-for="u in overview.units" :key="u.plate">
-                  <td>{{ u.plate }}</td>
-                  <td class="text-end">{{ u.fuel_liters === null ? '-' : `${num(u.fuel_liters, 1)} L` }}</td>
-                  <td class="text-end">{{ u.fuel_capacity === null ? '-' : `${num(u.fuel_capacity)} L` }}</td>
-                  <td class="text-end">{{ u.fuel_pct === null ? '-' : `${u.fuel_pct}%` }}</td>
-                </tr>
-              </tbody>
-            </v-table>
-          </v-card>
+        <v-col cols="12">
+          <v-alert density="compact" type="info" variant="tonal">Anomali dan peringatan pengurangan bahan bakar hanya ada di aplikasi McEasy, karena API-nya tidak menyediakan data itu.</v-alert>
         </v-col>
       </v-row>
     </div>

@@ -4,6 +4,7 @@ namespace App\Modules\Monitoring\Services;
 
 use App\Models\User;
 use App\Modules\Fleet\Models\Fleet;
+use App\Modules\Fleet\Models\FuelLog;
 use App\Modules\Monitoring\Models\Alert;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Support\Carbon;
@@ -332,5 +333,105 @@ class McEasyDashboardService
         ];
 
         return ['available' => true, 'month' => $current, 'units_count' => count($units), 'fuel_standard' => ['kml' => $kml, 'price' => $price, 'cost_per_km' => round($price / $kml, 2)], 'months' => $months, 'top_distance' => $top, 'violations' => $violations];
+    }
+
+    /**
+     * Tab Bahan Bakar: standar = jarak GPS ÷ km/L; aktual = liter di log BBM TMS (API McEasy tidak punya
+     * konsumsi/pengisian). Selisih hanya dihitung untuk unit yang punya log supaya sebanding.
+     *
+     * @return array<string, mixed>
+     */
+    public function fuel(User $user, ?int $branchId, Carbon $from, Carbon $to): array
+    {
+        if (! $this->configured()) {
+            return ['available' => false];
+        }
+        $units = $this->scoped($this->vehicles(), $this->plates($user, $branchId));
+        $ids = array_values(array_filter(array_column($units, 'vehicle_id')));
+        $kml = max(0.1, (float) ($this->config()['fuel_kml'] ?? 3));
+        $price = (float) ($this->config()['fuel_price'] ?? 6800);
+        $std = fn (float $km) => round($km / $kml, 2);
+
+        $first = $to->copy()->startOfMonth()->subMonths(5);
+        $logs = FuelLog::query()->with('fleet:id,plate_number')->whereDate('log_date', '>=', $first->toDateString())->whereDate('log_date', '<=', $to->toDateString())
+            ->whereHas('fleet', fn ($q) => $q->whereIn('plate_number', array_keys($units)))->get();
+        $between = fn (Carbon $a, Carbon $b) => $logs->filter(fn ($l) => $l->log_date->toDateString() >= $a->toDateString() && $l->log_date->toDateString() <= $b->toDateString());
+
+        // Periode terpilih
+        $trips = $this->trips($ids, $from, $to);
+        $inRange = $between($from, $to)->groupBy(fn ($l) => $l->fleet->plate_number);
+        $rows = [];
+        $daily = [];
+        for ($d = $from->copy(); $d->lte($to); $d->addDay()) {
+            $daily[$d->toDateString()] = ['date' => $d->toDateString(), 'standard' => 0.0, 'actual' => null];
+        }
+        foreach ($units as $plate => $u) {
+            $t = $trips[$u['vehicle_id']] ?? null;
+            $km = (float) ($t['distance_km'] ?? 0);
+            $actual = isset($inRange[$plate]) ? round((float) $inRange[$plate]->sum('liters'), 2) : null;
+            $rows[] = ['plate' => $plate, 'distance_km' => round($km, 2), 'drive_seconds' => (int) ($t['moving_seconds'] ?? 0), 'standard' => $std($km), 'actual' => $actual, 'diff' => $actual === null ? null : round($std($km) - $actual, 2)];
+            foreach ($t['daily'] ?? [] as $day => $v) {
+                if (isset($daily[$day])) {
+                    $daily[$day]['standard'] = round($daily[$day]['standard'] + $v['km'] / $kml, 2);
+                }
+            }
+        }
+        foreach ($between($from, $to) as $l) {
+            $day = $l->log_date->toDateString();
+            if (isset($daily[$day])) {
+                $daily[$day]['actual'] = round((float) $daily[$day]['actual'] + (float) $l->liters, 2);
+            }
+        }
+
+        $logged = collect($rows)->whereNotNull('actual');
+        $refills = $between($from, $to);
+
+        // Enam bulan terakhir
+        $months = [];
+        for ($i = 0; $i < 6; $i++) {
+            $start = $first->copy()->addMonths($i);
+            $end = $start->copy()->endOfMonth()->min(now(self::TZ));
+            $mt = $start->gt(now(self::TZ)) ? [] : $this->trips($ids, $start, $end);
+            $ml = $between($start, $end)->groupBy(fn ($l) => $l->fleet->plate_number);
+            $m = ['month' => $start->format('Y-m'), 'label' => $start->locale('id')->translatedFormat('M Y'), 'distance_km' => 0.0, 'actual' => null, 'kml' => null, 'vehicles' => 0, 'inefficient' => 0];
+            $loggedKm = 0.0;
+            foreach ($units as $plate => $u) {
+                $km = (float) ($mt[$u['vehicle_id']]['distance_km'] ?? 0);
+                $m['distance_km'] += $km;
+                $m['vehicles'] += $km > 0 ? 1 : 0;
+                if (isset($ml[$plate])) {
+                    $liters = (float) $ml[$plate]->sum('liters');
+                    $m['actual'] = round((float) $m['actual'] + $liters, 2);
+                    $loggedKm += $km;
+                    $m['inefficient'] += $km > 0 && $liters > $km / $kml ? 1 : 0;
+                }
+            }
+            $m['distance_km'] = round($m['distance_km'], 2);
+            $m['standard'] = $std($m['distance_km']);
+            $m['kml'] = $m['actual'] > 0 && $loggedKm > 0 ? round($loggedKm / $m['actual'], 2) : null;
+            $months[] = $m;
+        }
+
+        $violations = Alert::query()->where('source', 'vendor')->whereBetween('occurred_at', [$from->copy()->setTimezone('UTC'), $to->copy()->setTimezone('UTC')])
+            ->whereIn('plate', array_keys($units))->get(['plate']);
+        $distance = round((float) collect($rows)->sum('distance_km'), 2);
+
+        return [
+            'available' => true, 'from' => $from->toDateString(), 'to' => $to->toDateString(),
+            'standard' => ['kml' => $kml, 'price' => $price],
+            'summary' => [
+                'distance_km' => $distance, 'drive_seconds' => (int) collect($rows)->sum('drive_seconds'),
+                'standard_liters' => $std($distance), 'standard_cost' => (int) round($std($distance) * $price),
+                'actual_liters' => $logged->isEmpty() ? null : round((float) $logged->sum('actual'), 2),
+                'actual_cost' => $logged->isEmpty() ? null : (int) round($logged->sum('actual') * $price),
+                'diff_liters' => $logged->isEmpty() ? null : round((float) $logged->sum('diff'), 2),
+                'diff_cost' => $logged->isEmpty() ? null : (int) round($logged->sum('diff') * $price),
+            ],
+            'refills' => ['count' => $refills->count(), 'liters' => round((float) $refills->sum('liters'), 2), 'vehicles' => $refills->pluck('fleet_id')->unique()->count()],
+            'violations' => ['count' => $violations->count(), 'vehicles' => $violations->pluck('plate')->unique()->count()],
+            'top_usage' => collect($rows)->filter(fn ($r) => $r['standard'] > 0 || $r['actual'] > 0)->sortByDesc(fn ($r) => $r['actual'] ?? $r['standard'])->take(20)->values()->all(),
+            'top_inefficient' => collect($rows)->filter(fn ($r) => $r['diff'] !== null && $r['diff'] < 0)->sortBy('diff')->take(20)->values()->all(),
+            'daily' => array_values($daily), 'months' => $months,
+        ];
     }
 }

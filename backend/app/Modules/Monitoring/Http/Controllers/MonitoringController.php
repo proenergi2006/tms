@@ -12,6 +12,7 @@ use App\Modules\Monitoring\Services\McEasyDashboardService;
 use App\Modules\Monitoring\Services\McEasyLiveMapService;
 use App\Modules\Monitoring\Services\TripTrailService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 class MonitoringController extends Controller
 {
@@ -71,6 +72,17 @@ class MonitoringController extends Controller
         $d = $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
 
         return response()->json(['data' => $dash->summary($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null, $d['month'] ?? now('Asia/Jakarta')->format('Y-m'))]);
+    }
+
+    /** GET /monitoring/mceasy/fuel?from&to&branch_id — tab Bahan Bakar (maks 62 hari; default 7 hari terakhir). */
+    public function mceasyFuel(Request $request, McEasyDashboardService $dash)
+    {
+        $d = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from']]);
+        $to = isset($d['to']) ? Carbon::parse($d['to'], 'Asia/Jakarta')->endOfDay() : now('Asia/Jakarta');
+        $from = isset($d['from']) ? Carbon::parse($d['from'], 'Asia/Jakarta')->startOfDay() : $to->copy()->subDays(6)->startOfDay();
+        abort_if($from->diffInDays($to) > 62, 422, 'Rentang maksimal 62 hari.');
+
+        return response()->json(['data' => $dash->fuel($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null, $from, $to)]);
     }
 
     /** GET /monitoring/trail-units — plat yang boleh dilihat jalurnya. */

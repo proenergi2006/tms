@@ -24,6 +24,7 @@ Route::middleware('permission:dashboard.view')->group(function () {
     Route::get('monitoring/trail', [MonitoringController::class, 'trail']);
     Route::get('monitoring/mceasy/overview', [MonitoringController::class, 'mceasyOverview']);
     Route::get('monitoring/mceasy/summary', [MonitoringController::class, 'mceasySummary']);
+    Route::get('monitoring/mceasy/fuel', [MonitoringController::class, 'mceasyFuel']);
     Route::get('complaints', [ComplaintController::class, 'index']);
     Route::get('coachings', [CoachingController::class, 'index']);
 });

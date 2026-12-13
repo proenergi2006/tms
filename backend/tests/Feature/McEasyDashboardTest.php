@@ -144,6 +144,36 @@ class McEasyDashboardTest extends TestCase
         $this->assertEquals(900, $s['top_distance'][0]['distance_km']); // akumulasi 3 bulan
     }
 
+    public function test_fuel_compares_standard_with_logged_refills(): void
+    {
+        Cache::flush();
+        config(['telematics.vendors.mceasy.token' => 'fake', 'telematics.vendors.mceasy.plates' => 'B 1 TES']);
+        Http::fake([
+            '*/vehicles/statuses' => Http::response(['data' => [['vehicleId' => 11, 'licensePlate' => 'B 1 TES', 'lastPacket' => now()->toIso8601String()]]]),
+            '*/trips*' => Http::response(['data' => ['totalMovingTripDistance' => 300.0, 'totalMovingTripDuration' => '05:00:00', 'summaryTrips' => []]]),
+        ]);
+        $svc = app(McEasyDashboardService::class);
+        $to = now('Asia/Jakarta');
+        $from = $to->copy()->subDays(6)->startOfDay();
+
+        // Tanpa log: aktual kosong, bukan 0 (jangan tampak hemat).
+        $empty = $svc->fuel($this->user(), null, $from, $to);
+        $this->assertEquals(100, $empty['summary']['standard_liters']);
+        $this->assertNull($empty['summary']['actual_liters']);
+        $this->assertNull($empty['summary']['diff_liters']);
+
+        $branch = \App\Modules\MasterData\Models\Branch::create(['code' => 'BBM', 'name' => 'Cabang BBM']);
+        $fleet = \App\Modules\Fleet\Models\Fleet::create(['plate_number' => 'B 1 TES', 'fleet_type' => 'tangki', 'branch_id' => $branch->id, 'status' => 'aktif']);
+        $fleet->fuelLogs()->create(['log_date' => $to->toDateString(), 'liters' => 130, 'cost' => 0]);
+        $d = $svc->fuel($this->user(), null, $from, $to);
+
+        $this->assertEquals(130, $d['summary']['actual_liters']);
+        $this->assertEquals(-30, $d['summary']['diff_liters']);
+        $this->assertSame(1, $d['refills']['count']);
+        $this->assertSame('B 1 TES', $d['top_inefficient'][0]['plate']);
+        $this->assertCount(6, $d['months']);
+    }
+
     public function test_bulk_review_by_filter_and_by_ids(): void
     {
         $role = \App\Modules\MasterData\Models\Role::create(['name' => 'logistik_ho']);
