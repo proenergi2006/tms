@@ -125,6 +125,25 @@ class McEasyDashboardTest extends TestCase
         $this->assertSame(3, $row['event_count']);
     }
 
+    public function test_summary_computes_fuel_and_idle_like_mceasy(): void
+    {
+        Cache::flush();
+        config(['telematics.vendors.mceasy.token' => 'fake', 'telematics.vendors.mceasy.plates' => 'B 1 TES']);
+        Http::fake([
+            '*/vehicles/statuses' => Http::response(['data' => [['vehicleId' => 11, 'licensePlate' => 'B 1 TES', 'lastPacket' => now()->toIso8601String()]]]),
+            '*/trips*' => Http::response(['data' => ['totalMovingTripDistance' => 300.0, 'totalMovingTripDuration' => '05:00:00', 'totalHourStart' => '08:00:00', 'totalHourStop' => '01:00:00', 'summaryTrips' => []]]),
+        ]);
+
+        $s = app(McEasyDashboardService::class)->summary($this->user(), null, now()->subMonth()->format('Y-m'));
+        $cur = $s['months'][2];
+
+        $this->assertEquals(100, $cur['fuel_liters']);
+        $this->assertSame(680000, $cur['fuel_cost']);
+        $this->assertSame(8 * 3600, $cur['engine_seconds']);
+        $this->assertSame(3 * 3600, $cur['idle_seconds']);
+        $this->assertEquals(900, $s['top_distance'][0]['distance_km']); // akumulasi 3 bulan
+    }
+
     public function test_bulk_review_by_filter_and_by_ids(): void
     {
         $role = \App\Modules\MasterData\Models\Role::create(['name' => 'logistik_ho']);

@@ -35,6 +35,9 @@ return [
             'token' => env('TELEMATICS_MCEASY_TOKEN'),
             // Plat yang ditarik, dipisah koma. Kosong = seluruh armada TMS.
             'plates' => env('TELEMATICS_MCEASY_PLATES'),
+            // Standar konsumsi (km/L) dan harga BBM (Rp/L) untuk rangkuman — BBM = jarak ÷ standar, sama seperti dashboard McEasy.
+            'fuel_kml' => (float) (env('TELEMATICS_MCEASY_FUEL_KML') ?: 3),
+            'fuel_price' => (float) (env('TELEMATICS_MCEASY_FUEL_PRICE') ?: 6800),
             // IMEI kamera per unit untuk live view: "PLAT=IMEI", dipisah koma.
             'cameras' => env('TELEMATICS_MCEASY_CAMERAS'),
             'live_url_template' => env('TELEMATICS_MCEASY_LIVE_URL'),

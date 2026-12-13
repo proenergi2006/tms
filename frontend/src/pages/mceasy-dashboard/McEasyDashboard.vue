@@ -235,6 +235,8 @@
       />
 
       <template v-if="summary?.available && cur">
+        <div class="text-caption text-medium-emphasis mb-2">Bahan bakar dan biaya adalah perhitungan standar (jarak ÷ {{ num(summary.fuel_standard.kml, 1) }} km/L × Rp {{ num(summary.fuel_standard.price) }}/L), bukan pengukuran sensor.</div>
+
         <v-row dense>
           <v-col cols="6" md="3"><KpiCard
             color="primary"
@@ -276,6 +278,40 @@
             :value="hms(cur.stop_seconds)"
           /></v-col>
 
+          <v-col cols="6" md="3"><KpiCard
+            color="brown"
+            icon="mdi-gas-station-outline"
+            label="Total Bahan Bakar"
+            :sub="delta('fuel_liters', 'down')"
+            :value="`${num(cur.fuel_liters, 2)} L`"
+          /></v-col>
+
+          <v-col cols="6" md="3"><KpiCard color="teal" icon="mdi-leaf" label="Rata-rata Efisiensi" :value="`${num(summary.fuel_standard.kml, 1)} km/L`" /></v-col>
+
+          <v-col cols="6" md="3"><KpiCard
+            color="deep-orange"
+            icon="mdi-cash-multiple"
+            label="Biaya Bahan Bakar"
+            :sub="`Rp ${num(cur.fuel_cost)} bulan ini`"
+            :value="`Rp ${num(summary.fuel_standard.cost_per_km, 2)}/km`"
+          /></v-col>
+
+          <v-col cols="6" md="3"><KpiCard
+            color="indigo"
+            icon="mdi-engine-outline"
+            label="Durasi Mesin Hidup"
+            :sub="delta('engine_seconds')"
+            :value="hms(cur.engine_seconds)"
+          /></v-col>
+
+          <v-col cols="6" md="3"><KpiCard
+            color="amber"
+            icon="mdi-engine-off-outline"
+            label="Durasi Idle"
+            :sub="delta('idle_seconds', 'down')"
+            :value="hms(cur.idle_seconds)"
+          /></v-col>
+
           <v-col cols="6" md="3"><KpiCard color="error" icon="mdi-speedometer-slow" label="Kecepatan Maks" :value="`${num(cur.max_speed)} km/j`" /></v-col>
 
           <v-col cols="6" md="3"><KpiCard
@@ -310,11 +346,17 @@
                 <thead><tr><th /><th v-for="m in summary.months" :key="m.month" class="text-end">{{ m.label }}</th></tr></thead>
 
                 <tbody>
+                  <tr><td>Utilisasi Kendaraan Jalan</td><td v-for="m in summary.months" :key="m.month" class="text-end">{{ m.active_units }} dari {{ summary.units_count }}</td></tr>
                   <tr><td>Total Trip</td><td v-for="m in summary.months" :key="m.month" class="text-end">{{ num(m.trips) }}</td></tr>
                   <tr><td>Total Jarak</td><td v-for="m in summary.months" :key="m.month" class="text-end">{{ num(m.distance_km, 2) }} km</td></tr>
                   <tr><td>Durasi Bergerak</td><td v-for="m in summary.months" :key="m.month" class="text-end">{{ hms(m.moving_seconds) }}</td></tr>
                   <tr><td>Durasi Berhenti</td><td v-for="m in summary.months" :key="m.month" class="text-end">{{ hms(m.stop_seconds) }}</td></tr>
                   <tr><td>Kecepatan Rata-rata</td><td v-for="m in summary.months" :key="m.month" class="text-end">{{ num(m.avg_speed, 2) }} km/j</td></tr>
+                  <tr><td>Durasi Mesin Hidup</td><td v-for="m in summary.months" :key="m.month" class="text-end">{{ hms(m.engine_seconds) }}</td></tr>
+                  <tr><td>Durasi Idle</td><td v-for="m in summary.months" :key="m.month" class="text-end">{{ hms(m.idle_seconds) }}</td></tr>
+                  <tr><td>% Idle saat Mesin Hidup</td><td v-for="m in summary.months" :key="m.month" class="text-end">{{ num(m.idle_pct, 1) }}%</td></tr>
+                  <tr><td>Total Bahan Bakar</td><td v-for="m in summary.months" :key="m.month" class="text-end">{{ num(m.fuel_liters, 2) }} L</td></tr>
+                  <tr><td>Pengeluaran BBM</td><td v-for="m in summary.months" :key="m.month" class="text-end">Rp {{ num(m.fuel_cost) }}</td></tr>
                 </tbody>
               </v-table>
             </v-card>
@@ -336,17 +378,19 @@
 
           <v-col cols="12">
             <v-card class="pa-4">
-              <div class="text-subtitle-1 mb-2">Top 20 Jarak Mengemudi</div>
-              <div v-if="summary.top_distance.length === 0" class="text-medium-emphasis">Tidak ada perjalanan di bulan ini.</div>
+              <div class="text-subtitle-1">Top 20 Jarak Mengemudi dan Bahan Bakar</div>
+              <div class="text-caption text-medium-emphasis mb-2">{{ summary.months[0].label }} – {{ cur.label }}</div>
+              <div v-if="summary.top_distance.length === 0" class="text-medium-emphasis">Tidak ada perjalanan di rentang ini.</div>
 
               <v-table v-else density="compact">
-                <thead><tr><th>No</th><th>Plat Nomor</th><th class="text-end">Jarak (km)</th><th class="text-end">Durasi</th></tr></thead>
+                <thead><tr><th>No</th><th>Plat Nomor</th><th class="text-end">Jarak (km)</th><th class="text-end">BBM (L)</th><th class="text-end">Durasi</th></tr></thead>
 
                 <tbody>
                   <tr v-for="(r, i) in summary.top_distance" :key="r.plate">
                     <td>{{ i + 1 }}</td>
                     <td>{{ r.plate }}</td>
                     <td class="text-end">{{ num(r.distance_km, 2) }}</td>
+                    <td class="text-end">{{ num(r.fuel_liters, 2) }}</td>
                     <td class="text-end">{{ hm(r.drive_minutes) }}</td>
                   </tr>
                 </tbody>
@@ -366,8 +410,8 @@
         type="info"
         variant="tonal"
       >
-        API McEasy hanya menyediakan <strong>level BBM saat ini</strong> dari sensor tangki. Standar km/L, harga BBM, deteksi pengisian,
-        dan anomali pengurangan hanya ada di aplikasi McEasy, jadi tidak ditampilkan di sini. Laporan BBM TMS (Laporan Losses BBM) tetap dipakai untuk itu.
+        Di sini hanya <strong>level BBM saat ini</strong> dari sensor tangki. Pemakaian dan biaya per bulan (perhitungan standar) ada di tab Rangkuman.
+        Deteksi pengisian dan anomali pengurangan hanya ada di aplikasi McEasy.
       </v-alert>
 
       <v-row>

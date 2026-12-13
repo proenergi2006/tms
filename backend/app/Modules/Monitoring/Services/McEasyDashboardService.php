@@ -131,7 +131,7 @@ class McEasyDashboardService
         $out = [];
         $missing = [];
         foreach (array_unique($ids) as $id) {
-            $hit = Cache::get("mceasy.dash.trips.{$id}.{$start}.{$end}");
+            $hit = Cache::get("mceasy.dash.trips2.{$id}.{$start}.{$end}");
             if ($hit !== null) {
                 $out[$id] = $hit;
             } else {
@@ -156,7 +156,7 @@ class McEasyDashboardService
                     continue;
                 }
                 $out[$id] = $this->summarize((array) $r->json('data'));
-                Cache::put("mceasy.dash.trips.{$id}.{$start}.{$end}", $out[$id], 600);
+                Cache::put("mceasy.dash.trips2.{$id}.{$start}.{$end}", $out[$id], 600);
             }
         }
 
@@ -182,6 +182,7 @@ class McEasyDashboardService
             'trips' => count($trips),
             'moving_seconds' => $this->seconds((string) ($data['totalMovingTripDuration'] ?? '')),
             'stop_seconds' => $this->seconds((string) ($data['totalHourStop'] ?? '')),
+            'engine_seconds' => $this->seconds((string) ($data['totalHourStart'] ?? '')),
             'max_speed' => $max,
             'daily' => $daily,
         ];
@@ -281,13 +282,15 @@ class McEasyDashboardService
         $ids = array_values(array_filter(array_column($units, 'vehicle_id')));
         $base = Carbon::createFromFormat('Y-m', $month, self::TZ)->startOfMonth();
 
+        $kml = max(0.1, (float) ($this->config()['fuel_kml'] ?? 3));
+        $price = (float) ($this->config()['fuel_price'] ?? 6800);
         $months = [];
         $perUnit = [];
         foreach ([2, 1, 0] as $back) {
             $start = $base->copy()->subMonths($back)->startOfMonth();
             $end = $start->copy()->endOfMonth()->min(now(self::TZ));
             $trips = $start->gt(now(self::TZ)) ? [] : $this->trips($ids, $start, $end);
-            $agg = ['month' => $start->format('Y-m'), 'label' => $start->locale('id')->translatedFormat('F Y'), 'distance_km' => 0.0, 'trips' => 0, 'moving_seconds' => 0, 'stop_seconds' => 0, 'max_speed' => 0.0, 'active_units' => 0];
+            $agg = ['month' => $start->format('Y-m'), 'label' => $start->locale('id')->translatedFormat('F Y'), 'distance_km' => 0.0, 'trips' => 0, 'moving_seconds' => 0, 'stop_seconds' => 0, 'engine_seconds' => 0, 'idle_seconds' => 0, 'max_speed' => 0.0, 'active_units' => 0];
             foreach ($units as $plate => $u) {
                 $t = $trips[$u['vehicle_id']] ?? null;
                 if (! $t) {
@@ -297,17 +300,26 @@ class McEasyDashboardService
                 $agg['trips'] += $t['trips'];
                 $agg['moving_seconds'] += $t['moving_seconds'];
                 $agg['stop_seconds'] += $t['stop_seconds'];
+                $agg['engine_seconds'] += $t['engine_seconds'];
+                $agg['idle_seconds'] += max(0, $t['engine_seconds'] - $t['moving_seconds']);
                 $agg['max_speed'] = max($agg['max_speed'], $t['max_speed']);
                 $agg['active_units'] += $t['distance_km'] > 0 ? 1 : 0;
                 $perUnit[$plate][$agg['month']] = ['km' => $t['distance_km'], 'sec' => $t['moving_seconds']];
             }
             $agg['distance_km'] = round($agg['distance_km'], 2);
             $agg['avg_speed'] = $agg['moving_seconds'] > 0 ? round($agg['distance_km'] / ($agg['moving_seconds'] / 3600), 2) : 0;
+            $agg['idle_pct'] = $agg['engine_seconds'] > 0 ? round($agg['idle_seconds'] / $agg['engine_seconds'] * 100, 1) : 0;
+            $agg['fuel_liters'] = round($agg['distance_km'] / $kml, 2);
+            $agg['fuel_cost'] = (int) round($agg['distance_km'] / $kml * $price);
             $months[] = $agg;
         }
 
         $current = $base->format('Y-m');
-        $top = collect($perUnit)->map(fn ($v, $plate) => ['plate' => $plate, 'distance_km' => round($v[$current]['km'] ?? 0, 1), 'drive_minutes' => (int) round(($v[$current]['sec'] ?? 0) / 60)])
+        // Top 20 mengikuti McEasy: akumulasi tiga bulan yang ditampilkan.
+        $top = collect($perUnit)->map(fn ($v, $plate) => [
+            'plate' => $plate, 'distance_km' => round(array_sum(array_column($v, 'km')), 2), 'fuel_liters' => round(array_sum(array_column($v, 'km')) / $kml, 2),
+            'drive_minutes' => (int) round(array_sum(array_column($v, 'sec')) / 60),
+        ])
             ->filter(fn ($r) => $r['distance_km'] > 0)->sortByDesc('distance_km')->take(20)->values()->all();
 
         $alerts = Alert::query()->where('source', 'vendor')->whereBetween('occurred_at', [$base->copy()->setTimezone('UTC'), $base->copy()->endOfMonth()->setTimezone('UTC')])
@@ -319,6 +331,6 @@ class McEasyDashboardService
             ['key' => 'harsh_cornering', 'label' => 'Belok Tajam', 'total' => (int) ($alerts['harsh_cornering'] ?? 0)],
         ];
 
-        return ['available' => true, 'month' => $current, 'units_count' => count($units), 'months' => $months, 'top_distance' => $top, 'violations' => $violations];
+        return ['available' => true, 'month' => $current, 'units_count' => count($units), 'fuel_standard' => ['kml' => $kml, 'price' => $price, 'cost_per_km' => round($price / $kml, 2)], 'months' => $months, 'top_distance' => $top, 'violations' => $violations];
     }
 }
