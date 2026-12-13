@@ -2,6 +2,8 @@
 
 namespace App\Modules\Monitoring\Http\Controllers;
 
+use App\Modules\Monitoring\Services\ReverseGeocoder;
+use App\Modules\Fleet\Models\Fleet;
 use App\Http\Controllers\Controller;
 use App\Modules\Monitoring\Models\Alert;
 use App\Modules\Monitoring\Services\AlertService;
@@ -195,21 +197,43 @@ class MonitoringController extends Controller
             $q->where('occurred_at', '<=', Carbon::parse($d['to'], 'Asia/Jakarta')->endOfDay()->utc());
         }
         $page = $q->paginate(24);
+        $fleets = Fleet::query()->whereIn('plate_number', collect($page->items())->pluck('plate')->filter()->unique())
+            ->get(['plate_number', 'brand', 'model', 'fleet_type'])->keyBy('plate_number');
 
         return response()->json([
             'data' => collect($page->items())->map(fn (Alert $a) => [
                 'id' => $a->id, 'plate' => $a->plate, 'type' => $a->type, 'title' => $a->title, 'severity' => $a->severity,
                 'occurred_at' => $a->occurred_at->toIso8601String(), 'has_video' => (bool) $a->video_url, 'has_photo' => ! empty($a->detail['foto']),
+                'channel' => $this->cameraChannel($a), 'latitude' => $a->latitude !== null ? (float) $a->latitude : null, 'longitude' => $a->longitude !== null ? (float) $a->longitude : null,
+                'geofence' => $a->detail['geofence'] ?? null, 'driver_name' => $a->driver_name ?: ($a->detail['mceasy_driver_name'] ?? null),
+                'vehicle_type' => ($f = $fleets[$a->plate] ?? null) ? implode(' / ', array_filter([$f->fleet_type, $f->model, $f->brand])) : null,
             ]),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
             'plates' => $plates, 'types' => $types, 'web_url' => config('telematics.vendors.mceasy.web_media_url'),
         ]);
     }
 
-    /** GET /monitoring/media/{id} — tautan video/foto yang masih berlaku. */
-    public function mediaShow(Request $request, int $id)
+    /** GET /monitoring/media/{id} — tautan video/foto yang masih berlaku dan alamat kejadian. */
+    public function mediaShow(Request $request, int $id, ReverseGeocoder $geocoder)
     {
-        return response()->json(['data' => $this->live->freshAlertMedia($this->findAlert($request, $id))]);
+        $alert = $this->findAlert($request, $id);
+        $media = $this->live->freshAlertMedia($alert);
+        $address = $geocoder->address($alert->latitude !== null ? (float) $alert->latitude : null, $alert->longitude !== null ? (float) $alert->longitude : null);
+
+        return response()->json(['data' => $media + ['address' => $address]]);
+    }
+
+    /** Nomor kamera dari nama file McEasy: HW_<imei>_<mulai>_<selesai>_<zona>_<kamera>.mp4 */
+    private function cameraChannel(Alert $alert): ?int
+    {
+        foreach ([$alert->video_url, $alert->detail['foto'] ?? null] as $url) {
+            $file = basename((string) parse_url((string) $url, PHP_URL_PATH));
+            if (preg_match('/_\d{14}_(?:\d{14}_)?-?\d+_(\d{1,2})\.\w+$/', $file, $m)) {
+                return (int) $m[1];
+            }
+        }
+
+        return null;
     }
 
     /** GET /alerts/{id}/video — tautan klip yang masih berlaku (diminta ulang ke vendor). */

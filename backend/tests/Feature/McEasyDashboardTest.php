@@ -197,8 +197,16 @@ class McEasyDashboardTest extends TestCase
         $mk('m2', null, ['foto' => 'https://x.test/a.jpg']);
         $mk('m3', null, []);
 
+        $video->update(['video_url' => 'https://x.test/event/HW_867395078812472_20261207183047_20261207183057_-420_2.mp4', 'latitude' => -7.1, 'longitude' => 112.5]);
         $r = $this->getJson('/api/v1/monitoring/media')->assertOk()->json();
         $this->assertSame(2, $r['meta']['total']);
+        $this->assertSame(2, collect($r['data'])->firstWhere('id', $video->id)['channel']);
+        config(['services.google_maps.key' => 'k']);
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['maps.googleapis.com/*' => Http::response(['results' => [['formatted_address' => 'Jalan Contoh, Gresik']]])]);
+        $this->getJson('/api/v1/monitoring/media/'.$video->id)->assertOk()->assertJsonPath('data.address', 'Jalan Contoh, Gresik');
+        config(['services.google_maps.key' => null]);
+        $video->update(['video_url' => 'https://x.test/a.mp4']);
         $this->assertSame(['B 1 TES'], $r['plates']);
         $this->assertStringContainsString('vehicle-media', $r['web_url']);
 

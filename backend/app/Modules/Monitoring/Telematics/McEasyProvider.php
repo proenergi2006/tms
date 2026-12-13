@@ -352,6 +352,7 @@ class McEasyProvider extends CanonicalProvider
                 'batas' => $row['threshold'] ?? null,
                 'aktual' => $row['actual'] ?? null,
                 'foto' => $row['image'][0] ?? null,
+                'geofence' => implode(', ', array_filter((array) ($row['geolocation'] ?? []), 'is_string')),
             ]),
         ], fn ($v) => $v !== null);
     }

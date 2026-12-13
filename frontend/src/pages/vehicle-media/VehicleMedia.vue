@@ -1,7 +1,6 @@
 <script setup>
-  import { onMounted, ref, watch } from 'vue'
+  import { computed, onMounted, ref, watch } from 'vue'
   import { logisticsApi } from '@/api/logistics'
-  import ClipPlayerDialog from '@/components/ClipPlayerDialog.vue'
   import { formatDateTime } from '@/utils/format'
 
   // Galeri video/foto kejadian dari alert kendaraan. McEasy tidak menyediakan API daftar "Vehicle Media",
@@ -47,48 +46,40 @@
     else page.value = 1
   })
 
-  // Tautan vendor cepat kedaluwarsa: minta yang segar setiap kali dibuka.
-  const clip = ref({ show: false, url: '', title: '' })
-  const photo = ref({ show: false, url: '', title: '', failed: false, loading: false })
+  const coords = m => (m.latitude !== null && m.longitude !== null ? `${m.latitude.toFixed(5)}, ${m.longitude.toFixed(5)}` : null)
+  const mapUrl = m => `https://www.google.com/maps?q=${m.latitude},${m.longitude}`
 
-  // Thumbnail dimuat saat kartu terlihat: foto kejadian bila ada, selain itu cuplikan awal video.
-  const thumbs = ref({})
-  async function loadThumb (m, visible) {
-    if (!visible || thumbs.value[m.id]) return
-    thumbs.value[m.id] = {}
+  // Jendela detail: media + informasi kejadian. Tautan vendor cepat kedaluwarsa, jadi diminta yang segar.
+  const detail = ref({ show: false, item: null, video: '', photo: '', address: '', view: 'video', loading: false, failed: false })
+  async function openDetail (m) {
+    detail.value = { show: true, item: m, video: '', photo: '', address: thumbs.value[m.id]?.address ?? '', view: m.has_video ? 'video' : 'photo', loading: true, failed: false }
     try {
       const d = (await logisticsApi.mediaItem(m.id)).data.data
-      thumbs.value[m.id] = d.photo ? { photo: d.photo, video: d.video } : { video: d.video }
+      if (detail.value.item?.id !== m.id) return
+      Object.assign(detail.value, { video: d.video ?? '', photo: d.photo ?? '', address: d.address ?? '' })
+      detail.value.failed = !(detail.value.view === 'video' ? d.video : d.photo)
     } catch {
-      thumbs.value[m.id] = { failed: true }
-    }
-  }
-  function thumbFailed (id) {
-    const t = thumbs.value[id]
-    thumbs.value[id] = t.photo ? { video: t.video } : { failed: true }
-  }
-
-  async function playVideo (m) {
-    clip.value = { show: true, url: '', title: `${m.plate} · ${m.title}` }
-    try {
-      clip.value.url = (await logisticsApi.mediaItem(m.id)).data.data.video ?? ''
-    } catch {
-      clip.value.show = false
-      error.value = 'Video tidak bisa diambil.'
-    }
-  }
-
-  async function showPhoto (m) {
-    photo.value = { show: true, url: '', title: `${m.plate} · ${m.title}`, failed: false, loading: true }
-    try {
-      photo.value.url = (await logisticsApi.mediaItem(m.id)).data.data.photo ?? ''
-      photo.value.failed = !photo.value.url
-    } catch {
-      photo.value.failed = true
+      detail.value.failed = true
     } finally {
-      photo.value.loading = false
+      detail.value.loading = false
     }
   }
+  watch(() => detail.value.view, () => {
+    detail.value.failed = false
+  })
+  const detailRows = computed(() => {
+    const m = detail.value.item
+    if (!m) return []
+
+    return [
+      ['Tanggal tersimpan', formatDateTime(m.occurred_at)],
+      ['Lokasi kendaraan', detail.value.address || coords(m) || '-'],
+      ['Geofence', m.geofence || '-'],
+      ['Pengemudi', m.driver_name || '-'],
+      ['Jenis kendaraan', m.vehicle_type || '-'],
+      ['Kamera', m.channel ? `Kamera ${m.channel}` : '-'],
+    ]
+  })
 </script>
 
 <template>
@@ -168,7 +159,7 @@
         sm="6"
       >
         <v-card class="h-100 d-flex flex-column">
-          <div v-intersect="visible => loadThumb(m, visible)" class="media-thumb" @click="m.has_video ? playVideo(m) : showPhoto(m)">
+          <div v-intersect="visible => loadThumb(m, visible)" class="media-thumb" @click="openDetail(m)">
             <img v-if="thumbs[m.id]?.photo" alt="" :src="thumbs[m.id].photo" @error="thumbFailed(m.id)">
 
             <video
@@ -181,17 +172,38 @@
             />
 
             <v-icon class="media-icon" color="white" :icon="m.has_video ? 'mdi-play-circle-outline' : 'mdi-image-outline'" size="56" />
+
+            <v-chip
+              v-if="m.channel"
+              class="media-channel"
+              color="black"
+              size="small"
+              variant="flat"
+            >Kamera {{ m.channel }}</v-chip>
           </div>
 
           <v-card-text class="flex-grow-1">
             <div class="font-weight-bold">{{ m.plate }}</div>
             <div class="text-body-2">{{ m.title }}</div>
             <div class="text-caption text-medium-emphasis">{{ formatDateTime(m.occurred_at) }}</div>
+
+            <div v-if="thumbs[m.id]?.address || m.geofence || coords(m)" class="text-caption d-flex ga-1 mt-1">
+              <v-icon icon="mdi-map-marker-outline" size="14" />
+
+              <a
+                v-if="coords(m)"
+                class="text-decoration-none"
+                :href="mapUrl(m)"
+                rel="noopener"
+                target="_blank"
+              >{{ thumbs[m.id]?.address || m.geofence || coords(m) }}</a>
+
+              <span v-else>{{ m.geofence }}</span>
+            </div>
           </v-card-text>
 
           <v-card-actions class="flex-wrap">
-            <v-btn v-if="m.has_video" size="small" variant="tonal" @click="playVideo(m)">Video</v-btn>
-            <v-btn v-if="m.has_photo" size="small" variant="tonal" @click="showPhoto(m)">Foto</v-btn>
+            <v-btn size="small" variant="tonal" @click="openDetail(m)">Detail</v-btn>
             <v-btn size="small" :to="{ path: '/video-history', query: { plate: m.plate, at: m.occurred_at } }" variant="text">Riwayat video</v-btn>
           </v-card-actions>
         </v-card>
@@ -204,21 +216,84 @@
 
     <div v-if="total > 0" class="text-caption text-medium-emphasis text-center mt-1">{{ total }} kejadian bermedia</div>
 
-    <ClipPlayerDialog v-model="clip.show" :title="clip.title" :url="clip.url" />
-
-    <v-dialog v-model="photo.show" max-width="820">
-      <v-card>
+    <v-dialog v-model="detail.show" max-width="1000">
+      <v-card v-if="detail.item">
         <v-card-title class="d-flex align-center ga-2">
-          <v-icon icon="mdi-image-outline" />
-          <span class="text-truncate">{{ photo.title }}</span>
+          <span class="text-truncate">{{ detail.item.plate }} - {{ detail.item.title }}</span>
           <v-spacer />
-          <v-btn icon="mdi-close" variant="text" @click="photo.show = false" />
+          <v-btn icon="mdi-close" variant="text" @click="detail.show = false" />
         </v-card-title>
 
         <v-card-text>
-          <v-progress-linear v-if="photo.loading" indeterminate />
-          <v-alert v-else-if="photo.failed" type="warning" variant="tonal">Foto tidak bisa diambil dari McEasy.</v-alert>
-          <v-img v-else max-height="70vh" :src="photo.url" @error="photo.failed = true" />
+          <v-row>
+            <v-col cols="12" md="8">
+              <v-btn-toggle
+                v-if="detail.item.has_video && detail.item.has_photo"
+                v-model="detail.view"
+                class="mb-2"
+                density="compact"
+                mandatory
+                variant="outlined"
+              >
+                <v-btn value="video">Video</v-btn>
+                <v-btn value="photo">Foto</v-btn>
+              </v-btn-toggle>
+
+              <v-progress-linear v-if="detail.loading" indeterminate />
+
+              <template v-else>
+                <v-alert v-if="detail.failed" type="warning" variant="tonal">
+                  Media tidak bisa ditampilkan (tidak tersedia lagi di McEasy atau formatnya tidak didukung browser).
+                  <v-btn
+                    v-if="detail.view === 'video' && detail.video"
+                    class="ml-2"
+                    :href="detail.video"
+                    rel="noopener"
+                    size="small"
+                    target="_blank"
+                    variant="text"
+                  >Buka di tab baru</v-btn>
+                </v-alert>
+
+                <video
+                  v-else-if="detail.view === 'video' && detail.video"
+                  autoplay
+                  class="detail-media"
+                  controls
+                  playsinline
+                  :src="detail.video"
+                  @error="detail.failed = true"
+                />
+
+                <img
+                  v-else-if="detail.photo"
+                  alt=""
+                  class="detail-media"
+                  :src="detail.photo"
+                  @error="detail.failed = true"
+                >
+              </template>
+            </v-col>
+
+            <v-col cols="12" md="4">
+              <div class="text-subtitle-1 font-weight-bold mb-2">Informasi</div>
+
+              <div v-for="[label, value] in detailRows" :key="label" class="mb-3">
+                <div class="text-caption text-medium-emphasis">{{ label }}</div>
+                <div class="text-body-2">{{ value }}</div>
+              </div>
+
+              <v-btn
+                v-if="coords(detail.item)"
+                :href="mapUrl(detail.item)"
+                prepend-icon="mdi-map-marker-outline"
+                rel="noopener"
+                size="small"
+                target="_blank"
+                variant="tonal"
+              >Lihat di peta</v-btn>
+            </v-col>
+          </v-row>
         </v-card-text>
       </v-card>
     </v-dialog>
@@ -228,5 +303,7 @@
 <style scoped>
 .media-thumb { position: relative; aspect-ratio: 16 / 9; background: #1B2A4A; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; }
 .media-thumb img, .media-thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.media-channel { position: absolute; left: 8px; top: 8px; }
+.detail-media { display: block; width: 100%; max-height: 70vh; background: #000; border-radius: 8px; object-fit: contain; }
 .media-icon { position: relative; filter: drop-shadow(0 0 6px rgba(0, 0, 0, .7)); }
 </style>
