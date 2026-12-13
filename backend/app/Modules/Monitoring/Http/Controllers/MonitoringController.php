@@ -205,7 +205,7 @@ class MonitoringController extends Controller
                 'id' => $a->id, 'plate' => $a->plate, 'type' => $a->type, 'title' => $a->title, 'severity' => $a->severity,
                 'occurred_at' => $a->occurred_at->toIso8601String(), 'has_video' => (bool) $a->video_url, 'has_photo' => ! empty($a->detail['foto']),
                 'channel' => $this->cameraChannel($a), 'latitude' => $a->latitude !== null ? (float) $a->latitude : null, 'longitude' => $a->longitude !== null ? (float) $a->longitude : null,
-                'geofence' => $a->detail['geofence'] ?? null, 'driver_name' => $a->driver_name ?: ($a->detail['mceasy_driver_name'] ?? null),
+                'geofence' => $a->detail['geofence'] ?? null, 'address' => $a->detail['alamat'] ?? null, 'driver_name' => $a->driver_name ?: ($a->detail['mceasy_driver_name'] ?? null),
                 'vehicle_type' => ($f = $fleets[$a->plate] ?? null) ? implode(' / ', array_filter([$f->fleet_type, $f->model, $f->brand])) : null,
             ]),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
@@ -214,13 +214,24 @@ class MonitoringController extends Controller
     }
 
     /** GET /monitoring/media/{id} — tautan video/foto yang masih berlaku dan alamat kejadian. */
-    public function mediaShow(Request $request, int $id, ReverseGeocoder $geocoder)
+    public function mediaShow(Request $request, int $id)
+    {
+        return response()->json(['data' => $this->live->freshAlertMedia($this->findAlert($request, $id))]);
+    }
+
+    /** GET /monitoring/media/{id}/address — nama jalan kejadian; disimpan di alert supaya hanya dicari sekali. */
+    public function mediaAddress(Request $request, int $id, ReverseGeocoder $geocoder)
     {
         $alert = $this->findAlert($request, $id);
-        $media = $this->live->freshAlertMedia($alert);
-        $address = $geocoder->address($alert->latitude !== null ? (float) $alert->latitude : null, $alert->longitude !== null ? (float) $alert->longitude : null);
+        $address = $alert->detail['alamat'] ?? null;
+        if (! $address) {
+            $address = $geocoder->address($alert->latitude !== null ? (float) $alert->latitude : null, $alert->longitude !== null ? (float) $alert->longitude : null);
+            if ($address) {
+                $alert->forceFill(['detail' => ($alert->detail ?? []) + ['alamat' => $address]])->save();
+            }
+        }
 
-        return response()->json(['data' => $media + ['address' => $address]]);
+        return response()->json(['data' => ['address' => $address]]);
     }
 
     /** Nomor kamera dari nama file McEasy: HW_<imei>_<mulai>_<selesai>_<zona>_<kamera>.mp4 */

@@ -204,8 +204,15 @@ class McEasyDashboardTest extends TestCase
         config(['services.google_maps.key' => 'k']);
         Http::swap(new \Illuminate\Http\Client\Factory);
         Http::fake(['maps.googleapis.com/*' => Http::response(['results' => [['formatted_address' => 'Jalan Contoh, Gresik']]])]);
-        $this->getJson('/api/v1/monitoring/media/'.$video->id)->assertOk()->assertJsonPath('data.address', 'Jalan Contoh, Gresik');
+        $this->getJson('/api/v1/monitoring/media/'.$video->id.'/address')->assertOk()->assertJsonPath('data.address', 'Jalan Contoh, Gresik');
+        $this->assertSame('Jalan Contoh, Gresik', $video->fresh()->detail['alamat']);
+
+        // Tanpa kunci Google: nama jalan dari OpenStreetMap.
         config(['services.google_maps.key' => null]);
+        $video->fresh()->update(['latitude' => -7.2, 'detail' => []]);
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['nominatim.openstreetmap.org/*' => Http::response(['address' => ['road' => 'Jalan KH. Syafii', 'village' => 'Pongangan', 'county' => 'Gresik']])]);
+        $this->getJson('/api/v1/monitoring/media/'.$video->id.'/address')->assertOk()->assertJsonPath('data.address', 'Jalan KH. Syafii, Pongangan, Gresik');
         $video->update(['video_url' => 'https://x.test/a.mp4']);
         $this->assertSame(['B 1 TES'], $r['plates']);
         $this->assertStringContainsString('vehicle-media', $r['web_url']);

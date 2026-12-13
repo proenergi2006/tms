@@ -34,7 +34,8 @@
       total.value = data.meta.total
       lastPage.value = data.meta.last_page
     } catch (error_) {
-      error.value = error_.response?.data?.message ?? 'Media tidak bisa dimuat.'
+      const status = error_.response?.status
+      error.value = error_.response?.data?.message ?? `Media tidak bisa dimuat${status ? ` (HTTP ${status})` : ''}.`
     } finally {
       loading.value = false
     }
@@ -49,14 +50,63 @@
   const coords = m => (m.latitude !== null && m.longitude !== null ? `${m.latitude.toFixed(5)}, ${m.longitude.toFixed(5)}` : null)
   const mapUrl = m => `https://www.google.com/maps?q=${m.latitude},${m.longitude}`
 
+  // Thumbnail dimuat saat kartu terlihat (foto kejadian, atau cuplikan awal video) beserta nama jalannya.
+  // Dibatasi supaya galeri tidak menghabiskan proses server: 4 thumbnail sekaligus, alamat satu per satu.
+  function limited (max) {
+    let active = 0
+    const queue = []
+    const next = () => {
+      if (active >= max || queue.length === 0) return
+      active++
+      queue.shift()().finally(() => {
+        active--
+        next()
+      })
+    }
+
+    return task => {
+      queue.push(task)
+      next()
+    }
+  }
+  const thumbQueue = limited(4)
+  const addressQueue = limited(1)
+
+  const thumbs = ref({})
+  const addresses = ref({})
+  async function fetchAddress (id) {
+    try {
+      addresses.value[id] = (await logisticsApi.mediaAddress(id)).data.data.address ?? ''
+    } catch { /* nama jalan hanya pelengkap */ }
+  }
+  function loadThumb (m, visible) {
+    if (!visible || thumbs.value[m.id]) return
+    thumbs.value[m.id] = {}
+    thumbQueue(async () => {
+      try {
+        const d = (await logisticsApi.mediaItem(m.id)).data.data
+        thumbs.value[m.id] = d.photo ? { photo: d.photo, video: d.video } : { video: d.video }
+      } catch {
+        thumbs.value[m.id] = { failed: true }
+      }
+    })
+    if (!m.address) addressQueue(() => fetchAddress(m.id))
+  }
+  function thumbFailed (id) {
+    const t = thumbs.value[id]
+    thumbs.value[id] = t.photo ? { video: t.video } : { failed: true }
+  }
+  const street = m => addresses.value[m.id] || m.address || m.geofence || ''
+
   // Jendela detail: media + informasi kejadian. Tautan vendor cepat kedaluwarsa, jadi diminta yang segar.
-  const detail = ref({ show: false, item: null, video: '', photo: '', address: '', view: 'video', loading: false, failed: false })
+  const detail = ref({ show: false, item: null, video: '', photo: '', view: 'video', loading: false, failed: false })
   async function openDetail (m) {
-    detail.value = { show: true, item: m, video: '', photo: '', address: thumbs.value[m.id]?.address ?? '', view: m.has_video ? 'video' : 'photo', loading: true, failed: false }
+    detail.value = { show: true, item: m, video: '', photo: '', view: m.has_video ? 'video' : 'photo', loading: true, failed: false }
+    if (!street(m)) fetchAddress(m.id)
     try {
       const d = (await logisticsApi.mediaItem(m.id)).data.data
       if (detail.value.item?.id !== m.id) return
-      Object.assign(detail.value, { video: d.video ?? '', photo: d.photo ?? '', address: d.address ?? '' })
+      Object.assign(detail.value, { video: d.video ?? '', photo: d.photo ?? '' })
       detail.value.failed = !(detail.value.view === 'video' ? d.video : d.photo)
     } catch {
       detail.value.failed = true
@@ -73,7 +123,7 @@
 
     return [
       ['Tanggal tersimpan', formatDateTime(m.occurred_at)],
-      ['Lokasi kendaraan', detail.value.address || coords(m) || '-'],
+      ['Lokasi kendaraan', addresses.value[m.id] || m.address || coords(m) || '-'],
       ['Geofence', m.geofence || '-'],
       ['Pengemudi', m.driver_name || '-'],
       ['Jenis kendaraan', m.vehicle_type || '-'],
@@ -187,18 +237,9 @@
             <div class="text-body-2">{{ m.title }}</div>
             <div class="text-caption text-medium-emphasis">{{ formatDateTime(m.occurred_at) }}</div>
 
-            <div v-if="thumbs[m.id]?.address || m.geofence || coords(m)" class="text-caption d-flex ga-1 mt-1">
+            <div v-if="street(m)" class="text-caption d-flex ga-1 mt-1">
               <v-icon icon="mdi-map-marker-outline" size="14" />
-
-              <a
-                v-if="coords(m)"
-                class="text-decoration-none"
-                :href="mapUrl(m)"
-                rel="noopener"
-                target="_blank"
-              >{{ thumbs[m.id]?.address || m.geofence || coords(m) }}</a>
-
-              <span v-else>{{ m.geofence }}</span>
+              <span>{{ street(m) }}</span>
             </div>
           </v-card-text>
 

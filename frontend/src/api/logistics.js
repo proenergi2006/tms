@@ -11,6 +11,7 @@ export const logisticsApi = {
   videoHistory: params => api.get('/monitoring/video-history', { params }),
   media: params => api.get('/monitoring/media', { params }),
   mediaItem: id => api.get(`/monitoring/media/${id}`),
+  mediaAddress: id => api.get(`/monitoring/media/${id}/address`),
   mceasyOverview: params => api.get('/monitoring/mceasy/overview', { params }),
   mceasySummary: params => api.get('/monitoring/mceasy/summary', { params }),
   mceasyFuel: params => api.get('/monitoring/mceasy/fuel', { params }),

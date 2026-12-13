@@ -47,6 +47,9 @@ return [
     // OSPOD (App\Http\Middleware\TmsApiKey, config('services.tms.api_key')
     // di repo itu).
     // Google Map Tiles API untuk peta monitoring.
+    // Nama jalan dari koordinat (Media Kendaraan): 'off' untuk mematikan.
+    'geocoder' => env('TMS_GEOCODER', 'on'),
+
     'google_maps' => [
         'key' => env('GOOGLE_MAPS_API_KEY'),
     ],
