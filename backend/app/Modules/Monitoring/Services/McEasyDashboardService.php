@@ -341,12 +341,23 @@ class McEasyDashboardService
      *
      * @return array<string, mixed>
      */
-    public function fuel(User $user, ?int $branchId, Carbon $from, Carbon $to): array
+    public function fuel(User $user, ?int $branchId, Carbon $from, Carbon $to, ?string $type = null, ?string $plate = null): array
     {
         if (! $this->configured()) {
             return ['available' => false];
         }
         $units = $this->scoped($this->vehicles(), $this->plates($user, $branchId));
+
+        // Jenis kendaraan = merek/model di master Armada (seperti "QUESTER/CWE280" di McEasy), cadangan jenis armada.
+        $master = Fleet::query()->whereIn('plate_number', array_keys($units))->get(['plate_number', 'brand', 'model', 'fleet_type'])->keyBy('plate_number');
+        $typeOf = [];
+        foreach (array_keys($units) as $p) {
+            $f = $master[$p] ?? null;
+            $typeOf[$p] = ($f ? (implode('/', array_filter([trim((string) $f->brand), trim((string) $f->model)])) ?: trim((string) $f->fleet_type)) : '') ?: 'Belum diisi';
+        }
+        $filters = ['types' => collect($typeOf)->unique()->sort()->values()->all(), 'plates' => collect(array_keys($units))->sort()->values()->all()];
+        $units = array_filter($units, fn ($p) => (! $type || $typeOf[$p] === $type) && (! $plate || $p === $plate), ARRAY_FILTER_USE_KEY);
+
         $ids = array_values(array_filter(array_column($units, 'vehicle_id')));
         $kml = max(0.1, (float) ($this->config()['fuel_kml'] ?? 3));
         $price = (float) ($this->config()['fuel_price'] ?? 6800);
@@ -419,6 +430,7 @@ class McEasyDashboardService
         return [
             'available' => true, 'from' => $from->toDateString(), 'to' => $to->toDateString(),
             'standard' => ['kml' => $kml, 'price' => $price],
+            'filters' => $filters, 'selected_plates' => array_keys($units),
             'summary' => [
                 'distance_km' => $distance, 'drive_seconds' => (int) collect($rows)->sum('drive_seconds'),
                 'standard_liters' => $std($distance), 'standard_cost' => (int) round($std($distance) * $price),

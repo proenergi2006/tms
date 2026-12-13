@@ -77,12 +77,12 @@ class MonitoringController extends Controller
     /** GET /monitoring/mceasy/fuel?from&to&branch_id — tab Bahan Bakar (maks 62 hari; default 7 hari terakhir). */
     public function mceasyFuel(Request $request, McEasyDashboardService $dash)
     {
-        $d = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from']]);
+        $d = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'], 'type' => ['nullable', 'string', 'max:120'], 'plate' => ['nullable', 'string', 'max:30']]);
         $to = isset($d['to']) ? Carbon::parse($d['to'], 'Asia/Jakarta')->endOfDay() : now('Asia/Jakarta');
         $from = isset($d['from']) ? Carbon::parse($d['from'], 'Asia/Jakarta')->startOfDay() : $to->copy()->subDays(6)->startOfDay();
         abort_if($from->diffInDays($to) > 62, 422, 'Rentang maksimal 62 hari.');
 
-        return response()->json(['data' => $dash->fuel($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null, $from, $to)]);
+        return response()->json(['data' => $dash->fuel($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null, $from, $to, $d['type'] ?? null, $d['plate'] ?? null)]);
     }
 
     /** GET /monitoring/trail-units — plat yang boleh dilihat jalurnya. */

@@ -54,18 +54,21 @@
   const fuel = ref(null)
   const fuelFrom = ref(isoDay(6))
   const fuelTo = ref(isoDay(0))
+  const fuelType = ref(null)
+  const fuelPlate = ref(null)
+  const levelUnits = computed(() => (overview.value?.units ?? []).filter(u => fuel.value?.selected_plates?.includes(u.plate) ?? true))
   async function loadFuel () {
     loading.value = true
     error.value = ''
     try {
-      fuel.value = (await logisticsApi.mceasyFuel({ from: fuelFrom.value, to: fuelTo.value, branch_id: props.branchId ?? undefined })).data.data
+      fuel.value = (await logisticsApi.mceasyFuel({ from: fuelFrom.value, to: fuelTo.value, type: fuelType.value ?? undefined, plate: fuelPlate.value ?? undefined, branch_id: props.branchId ?? undefined })).data.data
     } catch (error_) {
       error.value = error_.response?.data?.message ?? 'Data BBM tidak bisa dimuat.'
     } finally {
       loading.value = false
     }
   }
-  watch([fuelFrom, fuelTo], loadFuel)
+  watch([fuelFrom, fuelTo, fuelType, fuelPlate], loadFuel)
 
   watch(tab, t => {
     if (t === 'rangkuman' && !summary.value) loadSummary()
@@ -73,6 +76,8 @@
   })
   watch(month, loadSummary)
   watch(() => props.branchId, () => {
+    fuelType.value = null
+    fuelPlate.value = null
     loadOverview()
     summary.value = null
     fuel.value = null
@@ -125,7 +130,7 @@
   }))
 
   const fuelChart = computed(() => {
-    const u = (overview.value?.units ?? []).filter(x => x.fuel_pct !== null)
+    const u = levelUnits.value.filter(x => x.fuel_pct !== null)
 
     return barChart(u.map(x => x.plate), u.map(x => x.fuel_liters), 'Level BBM (liter)', '#F57C00', true)
   })
@@ -460,6 +465,30 @@
           style="max-width: 200px"
           type="date"
         />
+
+        <v-select
+          v-model="fuelType"
+          clearable
+          density="compact"
+          hide-details
+          :items="fuel?.filters?.types ?? []"
+          label="Jenis Kendaraan"
+          max-width="260"
+          min-width="200"
+          placeholder="Semua jenis"
+        />
+
+        <v-select
+          v-model="fuelPlate"
+          clearable
+          density="compact"
+          hide-details
+          :items="fuel?.filters?.plates ?? []"
+          label="Unit"
+          max-width="220"
+          min-width="180"
+          placeholder="Semua unit"
+        />
       </div>
 
       <template v-if="fuel?.available">
@@ -578,16 +607,16 @@
         <v-col cols="12">
           <v-card class="pa-4">
             <div class="text-subtitle-1 mb-2">Level BBM Saat Ini (sensor tangki)</div>
-            <div v-if="overview.units.every(u => u.fuel_pct === null)" class="text-medium-emphasis pa-6">Belum ada unit dengan sensor BBM.</div>
+            <div v-if="levelUnits.every(u => u.fuel_pct === null)" class="text-medium-emphasis pa-6">Belum ada unit dengan sensor BBM.</div>
 
             <template v-else>
-              <apexchart :height="Math.max(160, overview.units.length * 46)" :options="fuelChart.options" :series="fuelChart.series" type="bar" />
+              <apexchart :height="Math.max(160, levelUnits.length * 46)" :options="fuelChart.options" :series="fuelChart.series" type="bar" />
 
               <v-table density="compact">
                 <thead><tr><th>Plat</th><th class="text-end">Level</th><th class="text-end">Kapasitas</th><th class="text-end">Terisi</th></tr></thead>
 
                 <tbody>
-                  <tr v-for="u in overview.units" :key="u.plate">
+                  <tr v-for="u in levelUnits" :key="u.plate">
                     <td>{{ u.plate }}</td>
                     <td class="text-end">{{ u.fuel_liters === null ? '-' : `${num(u.fuel_liters, 1)} L` }}</td>
                     <td class="text-end">{{ u.fuel_capacity === null ? '-' : `${num(u.fuel_capacity)} L` }}</td>

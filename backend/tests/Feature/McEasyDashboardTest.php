@@ -172,6 +172,15 @@ class McEasyDashboardTest extends TestCase
         $this->assertSame(1, $d['refills']['count']);
         $this->assertSame('B 1 TES', $d['top_inefficient'][0]['plate']);
         $this->assertCount(6, $d['months']);
+
+        // Filter jenis/unit
+        $fleet->update(['brand' => 'UD', 'model' => 'CWE280']);
+        $this->assertSame(['UD/CWE280'], $svc->fuel($this->user(), null, $from, $to)['filters']['types']);
+        $this->assertSame(['B 1 TES'], $svc->fuel($this->user(), null, $from, $to, 'UD/CWE280')['selected_plates']);
+        $none = $svc->fuel($this->user(), null, $from, $to, 'HINO/500');
+        $this->assertSame([], $none['selected_plates']);
+        $this->assertEquals(0, $none['summary']['distance_km']);
+        $this->assertNull($none['summary']['actual_liters']);
     }
 
     public function test_bulk_review_by_filter_and_by_ids(): void
