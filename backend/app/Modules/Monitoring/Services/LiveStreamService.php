@@ -86,7 +86,10 @@ class LiveStreamService
     {
         $config = config('telematics.vendors.mceasy');
         $detail = $alert->detail ?? [];
-        if (is_array($config) && $alert->plate && ($alert->video_url || ! empty($detail['foto'])) && ! empty($detail['mceasy_alert_code'])) {
+        $stored = array_filter([$alert->video_url, $detail['foto'] ?? null]);
+        // Tautan yang masih lama berlakunya dipakai lagi, supaya galeri (banyak kartu) tidak membebani API McEasy.
+        $expired = collect($stored)->contains(fn ($u) => ! $this->stillValid((string) $u));
+        if (is_array($config) && $alert->plate && $expired && ! empty($detail['mceasy_alert_code'])) {
             $fresh = (new McEasyProvider($config))->freshMedia($alert->plate, $alert->occurred_at, (int) $detail['mceasy_alert_code']);
             if ($fresh !== null) {
                 if ($fresh['photo']) {
@@ -97,6 +100,15 @@ class LiveStreamService
         }
 
         return ['video' => $alert->video_url ?: null, 'photo' => $detail['foto'] ?? null];
+    }
+
+    /** URL S3 bertanda tangan yang masih berlaku minimal 10 menit lagi; format lain dianggap tidak diketahui (diambil ulang). */
+    private function stillValid(string $url): bool
+    {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+        $signedAt = isset($q['X-Amz-Date']) ? Carbon::createFromFormat('Ymd\\THis\\Z', (string) $q['X-Amz-Date'], 'UTC') : null;
+
+        return $signedAt && $signedAt->addSeconds((int) ($q['X-Amz-Expires'] ?? 0))->gt(now()->addMinutes(10));
     }
 
     /**

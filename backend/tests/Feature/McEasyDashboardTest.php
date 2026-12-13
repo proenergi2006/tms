@@ -203,6 +203,14 @@ class McEasyDashboardTest extends TestCase
         $this->assertStringContainsString('vehicle-media', $r['web_url']);
 
         $this->getJson('/api/v1/monitoring/media/'.$video->id)->assertOk()->assertJsonPath('data.video', 'https://x.test/a.mp4');
+
+        // Tautan yang masih berlaku tidak diminta ulang ke McEasy.
+        config(['telematics.vendors.mceasy.token' => 'fake']);
+        Http::fake();
+        $fresh = 'https://x.test/b.mp4?X-Amz-Date='.now('UTC')->format('Ymd\THis\Z').'&X-Amz-Expires=43200';
+        $valid = $mk('m4', $fresh, ['mceasy_alert_code' => 23]);
+        $this->getJson('/api/v1/monitoring/media/'.$valid->id)->assertOk()->assertJsonPath('data.video', $fresh);
+        Http::assertNothingSent();
     }
 
     public function test_bulk_review_by_filter_and_by_ids(): void

@@ -28,6 +28,7 @@
         plate: plate.value ?? undefined, type: type.value ?? undefined, from: from.value || undefined, to: to.value || undefined, page: page.value,
       })
       items.value = data.data
+      thumbs.value = {}
       plates.value = data.plates
       types.value = data.types
       webUrl.value = data.web_url
@@ -49,6 +50,23 @@
   // Tautan vendor cepat kedaluwarsa: minta yang segar setiap kali dibuka.
   const clip = ref({ show: false, url: '', title: '' })
   const photo = ref({ show: false, url: '', title: '', failed: false, loading: false })
+
+  // Thumbnail dimuat saat kartu terlihat: foto kejadian bila ada, selain itu cuplikan awal video.
+  const thumbs = ref({})
+  async function loadThumb (m, visible) {
+    if (!visible || thumbs.value[m.id]) return
+    thumbs.value[m.id] = {}
+    try {
+      const d = (await logisticsApi.mediaItem(m.id)).data.data
+      thumbs.value[m.id] = d.photo ? { photo: d.photo, video: d.video } : { video: d.video }
+    } catch {
+      thumbs.value[m.id] = { failed: true }
+    }
+  }
+  function thumbFailed (id) {
+    const t = thumbs.value[id]
+    thumbs.value[id] = t.photo ? { video: t.video } : { failed: true }
+  }
 
   async function playVideo (m) {
     clip.value = { show: true, url: '', title: `${m.plate} · ${m.title}` }
@@ -150,8 +168,19 @@
         sm="6"
       >
         <v-card class="h-100 d-flex flex-column">
-          <div class="media-thumb" @click="m.has_video ? playVideo(m) : showPhoto(m)">
-            <v-icon color="white" :icon="m.has_video ? 'mdi-play-circle-outline' : 'mdi-image-outline'" size="56" />
+          <div v-intersect="visible => loadThumb(m, visible)" class="media-thumb" @click="m.has_video ? playVideo(m) : showPhoto(m)">
+            <img v-if="thumbs[m.id]?.photo" alt="" :src="thumbs[m.id].photo" @error="thumbFailed(m.id)">
+
+            <video
+              v-else-if="thumbs[m.id]?.video"
+              muted
+              playsinline
+              preload="metadata"
+              :src="`${thumbs[m.id].video}#t=0.5`"
+              @error="thumbFailed(m.id)"
+            />
+
+            <v-icon class="media-icon" color="white" :icon="m.has_video ? 'mdi-play-circle-outline' : 'mdi-image-outline'" size="56" />
           </div>
 
           <v-card-text class="flex-grow-1">
@@ -197,5 +226,7 @@
 </template>
 
 <style scoped>
-.media-thumb { aspect-ratio: 16 / 9; background: #1B2A4A; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.media-thumb { position: relative; aspect-ratio: 16 / 9; background: #1B2A4A; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; }
+.media-thumb img, .media-thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.media-icon { position: relative; filter: drop-shadow(0 0 6px rgba(0, 0, 0, .7)); }
 </style>
