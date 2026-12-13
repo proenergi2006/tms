@@ -32,6 +32,8 @@ Route::middleware('permission:dashboard.view')->group(function () {
 Route::middleware('permission:camera.live')->get('monitoring/live-stream', [MonitoringController::class, 'liveStream']);
 Route::middleware('permission:camera.live')->get('monitoring/cameras', [MonitoringController::class, 'cameras']);
 Route::middleware('permission:camera.live')->get('monitoring/video-history', [MonitoringController::class, 'videoHistory']);
+Route::middleware('permission:camera.live')->get('monitoring/media', [MonitoringController::class, 'mediaIndex']);
+Route::middleware('permission:camera.live')->get('monitoring/media/{id}', [MonitoringController::class, 'mediaShow'])->whereNumber('id');
 
 Route::middleware('permission:intercom.talk')->prefix('monitoring/intercom')->group(function () {
     Route::get('/', [MonitoringController::class, 'intercomInfo']);

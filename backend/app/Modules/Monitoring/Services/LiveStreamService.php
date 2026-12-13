@@ -74,15 +74,29 @@ class LiveStreamService
      */
     public function freshAlertVideo(Alert $alert): ?string
     {
+        return $this->freshAlertMedia($alert)['video'];
+    }
+
+    /**
+     * Video dan foto kejadian dengan tautan yang masih berlaku; yang tersimpan diperbarui.
+     *
+     * @return array{video: string|null, photo: string|null}
+     */
+    public function freshAlertMedia(Alert $alert): array
+    {
         $config = config('telematics.vendors.mceasy');
-        if (is_array($config) && $alert->plate && $alert->video_url && ! empty($alert->detail['mceasy_alert_code'])) {
-            $url = (new McEasyProvider($config))->freshVideoUrl($alert->plate, $alert->occurred_at, (int) $alert->detail['mceasy_alert_code']);
-            if ($url !== null && $url !== $alert->video_url) {
-                $alert->forceFill(['video_url' => $url])->save();
+        $detail = $alert->detail ?? [];
+        if (is_array($config) && $alert->plate && ($alert->video_url || ! empty($detail['foto'])) && ! empty($detail['mceasy_alert_code'])) {
+            $fresh = (new McEasyProvider($config))->freshMedia($alert->plate, $alert->occurred_at, (int) $detail['mceasy_alert_code']);
+            if ($fresh !== null) {
+                if ($fresh['photo']) {
+                    $detail['foto'] = $fresh['photo'];
+                }
+                $alert->forceFill(['video_url' => $fresh['video'] ?: $alert->video_url, 'detail' => $detail])->save();
             }
         }
 
-        return $alert->video_url ?: null;
+        return ['video' => $alert->video_url ?: null, 'photo' => $detail['foto'] ?? null];
     }
 
     /**

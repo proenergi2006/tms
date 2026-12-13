@@ -236,6 +236,16 @@ class McEasyProvider extends CanonicalProvider
      */
     public function freshVideoUrl(string $plate, Carbon $at, ?int $alertCode = null): ?string
     {
+        return $this->freshMedia($plate, $at, $alertCode)['video'] ?? null;
+    }
+
+    /**
+     * Tautan video dan foto terbaru untuk satu kejadian (keduanya URL bertanda tangan yang kedaluwarsa).
+     *
+     * @return array{video: string|null, photo: string|null}|null null = kejadian tidak ditemukan di McEasy
+     */
+    public function freshMedia(string $plate, Carbon $at, ?int $alertCode = null): ?array
+    {
         $base = rtrim((string) ($this->config['base_url'] ?? ''), '/');
         $token = (string) ($this->config['token'] ?? '');
         if ($base === '' || $token === '') {
@@ -247,7 +257,7 @@ class McEasyProvider extends CanonicalProvider
         $best = null;
         $gap = PHP_INT_MAX;
         foreach ($this->fetchNotifications($base, $token, [$plate], $from, $from->copy()->addMinutes(6)) as $item) {
-            if (($item['plate'] ?? null) !== $plate || empty($item['video_url']) || empty($item['time'])) {
+            if (($item['plate'] ?? null) !== $plate || (empty($item['video_url']) && empty($item['detail']['foto'])) || empty($item['time'])) {
                 continue;
             }
             // Beberapa alert bisa terjadi di detik yang sama (mis. kode 90 dan 91): kode yang sama didahulukan.
@@ -256,7 +266,7 @@ class McEasyProvider extends CanonicalProvider
             $score = $diff + ($same ? 0 : 1000);
             if ($diff <= 90 && $score < $gap) {
                 $gap = $score;
-                $best = $item['video_url'];
+                $best = ['video' => $item['video_url'] ?? null, 'photo' => $item['detail']['foto'] ?? null];
             }
         }
 

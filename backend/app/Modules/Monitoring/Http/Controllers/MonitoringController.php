@@ -167,6 +167,51 @@ class MonitoringController extends Controller
         return response()->json(['data' => $page->items(), 'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()]]);
     }
 
+    /** GET /monitoring/media?plate&type&from&to&page — galeri video/foto kejadian dari alert kendaraan. */
+    public function mediaIndex(Request $request)
+    {
+        $d = $request->validate([
+            'plate' => ['nullable', 'string', 'max:30'], 'type' => ['nullable', 'string', 'max:60'],
+            'from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+        $base = Alert::query()->where(fn ($w) => $w->whereNotNull('video_url')->orWhereNotNull('detail->foto'));
+        if ($request->user()->isBranchScoped()) {
+            $base->where(fn ($w) => $w->where('branch_id', $request->user()->branch_id)->orWhereNull('branch_id'));
+        }
+        $plates = (clone $base)->whereNotNull('plate')->distinct()->orderBy('plate')->pluck('plate');
+        $types = (clone $base)->orderByDesc('occurred_at')->limit(1000)->get(['type', 'title'])->unique('type')
+            ->map(fn ($a) => ['value' => $a->type, 'title' => $a->title])->sortBy('title')->values();
+
+        $q = (clone $base)->orderByDesc('occurred_at');
+        foreach (['plate', 'type'] as $f) {
+            if (! empty($d[$f])) {
+                $q->where($f, $d[$f]);
+            }
+        }
+        if (! empty($d['from'])) {
+            $q->where('occurred_at', '>=', Carbon::parse($d['from'], 'Asia/Jakarta')->startOfDay()->utc());
+        }
+        if (! empty($d['to'])) {
+            $q->where('occurred_at', '<=', Carbon::parse($d['to'], 'Asia/Jakarta')->endOfDay()->utc());
+        }
+        $page = $q->paginate(24);
+
+        return response()->json([
+            'data' => collect($page->items())->map(fn (Alert $a) => [
+                'id' => $a->id, 'plate' => $a->plate, 'type' => $a->type, 'title' => $a->title, 'severity' => $a->severity,
+                'occurred_at' => $a->occurred_at->toIso8601String(), 'has_video' => (bool) $a->video_url, 'has_photo' => ! empty($a->detail['foto']),
+            ]),
+            'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
+            'plates' => $plates, 'types' => $types, 'web_url' => config('telematics.vendors.mceasy.web_media_url'),
+        ]);
+    }
+
+    /** GET /monitoring/media/{id} — tautan video/foto yang masih berlaku. */
+    public function mediaShow(Request $request, int $id)
+    {
+        return response()->json(['data' => $this->live->freshAlertMedia($this->findAlert($request, $id))]);
+    }
+
     /** GET /alerts/{id}/video — tautan klip yang masih berlaku (diminta ulang ke vendor). */
     public function alertVideo(Request $request, int $id)
     {

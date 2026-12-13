@@ -48,6 +48,8 @@ return [
             // Opsional; kosong = diturunkan dari live_url_template (/webview/livestream → /webview/voip).
             'voip_url_template' => env('TELEMATICS_MCEASY_VOIP_URL'),
             'history_url_template' => env('TELEMATICS_MCEASY_HISTORY_URL'),
+            // Halaman "Vehicle Media" di aplikasi web McEasy (perlu login McEasy) untuk tombol "Buka di McEasy".
+            'web_media_url' => env('TELEMATICS_MCEASY_WEB_MEDIA_URL') ?: 'https://pro-energi.mceasy.com/vehicle-media/',
             // Door (DVC-A1/D1) dianggap man hole HANYA bila sensor pintu terpasang di man hole.
             'door_as_manhole' => (bool) env('TELEMATICS_MCEASY_DOOR_AS_MANHOLE', false),
             // Ubah pemetaan event_id McEasy → kode kanonik; '' = abaikan event itu. Mis. [24 => 'camera_blocked', 26 => '']

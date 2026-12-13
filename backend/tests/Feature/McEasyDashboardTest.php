@@ -183,6 +183,28 @@ class McEasyDashboardTest extends TestCase
         $this->assertNull($none['summary']['actual_liters']);
     }
 
+    public function test_media_gallery_lists_alerts_with_video_or_photo(): void
+    {
+        $role = \App\Modules\MasterData\Models\Role::create(['name' => 'admin_sistem']);
+        $role->permissions()->attach(\App\Modules\MasterData\Models\Permission::firstOrCreate(['name' => 'camera.live']));
+        $this->actingAs(User::factory()->create(['role_id' => $role->id]), 'sanctum');
+        config(['telematics.vendors.mceasy.token' => null]);
+        $mk = fn (string $key, ?string $video, array $detail) => \App\Modules\Monitoring\Models\Alert::query()->create([
+            'type' => 'harsh_braking', 'severity' => 'medium', 'title' => 'Rem mendadak', 'plate' => 'B 1 TES', 'source' => 'vendor', 'dedupe_key' => $key,
+            'video_url' => $video, 'detail' => $detail, 'occurred_at' => now(), 'sla_due_at' => now()->addHour(), 'status' => 'NEW',
+        ]);
+        $video = $mk('m1', 'https://x.test/a.mp4', []);
+        $mk('m2', null, ['foto' => 'https://x.test/a.jpg']);
+        $mk('m3', null, []);
+
+        $r = $this->getJson('/api/v1/monitoring/media')->assertOk()->json();
+        $this->assertSame(2, $r['meta']['total']);
+        $this->assertSame(['B 1 TES'], $r['plates']);
+        $this->assertStringContainsString('vehicle-media', $r['web_url']);
+
+        $this->getJson('/api/v1/monitoring/media/'.$video->id)->assertOk()->assertJsonPath('data.video', 'https://x.test/a.mp4');
+    }
+
     public function test_bulk_review_by_filter_and_by_ids(): void
     {
         $role = \App\Modules\MasterData\Models\Role::create(['name' => 'logistik_ho']);
