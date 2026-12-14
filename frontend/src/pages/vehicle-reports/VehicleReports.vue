@@ -21,6 +21,22 @@
   const exporting = ref(false)
   const error = ref('')
 
+  const groupMeta = {
+    'Pengiriman': { icon: 'mdi-truck-delivery-outline', color: 'indigo', hex: '#3f51b5' },
+    'Kendaraan': { icon: 'mdi-truck-outline', color: 'blue', hex: '#2196f3' },
+    'Geolokasi': { icon: 'mdi-map-marker-radius-outline', color: 'teal', hex: '#009688' },
+    'Peringatan': { icon: 'mdi-alert-outline', color: 'deep-orange', hex: '#ff5722' },
+    'Servis': { icon: 'mdi-wrench-outline', color: 'brown', hex: '#795548' },
+    'Bahan Bakar': { icon: 'mdi-gas-station-outline', color: 'amber-darken-2', hex: '#ffa000' },
+    'Temperatur': { icon: 'mdi-thermometer', color: 'red', hex: '#f44336' },
+    'Pintu': { icon: 'mdi-door-open', color: 'blue-grey', hex: '#607d8b' },
+    'Power Take Off (PTO)': { icon: 'mdi-engine-outline', color: 'purple', hex: '#9c27b0' },
+    'Pengemudi': { icon: 'mdi-account-tie-outline', color: 'green', hex: '#4caf50' },
+  }
+  const meta = name => groupMeta[name] ?? { icon: 'mdi-file-chart-outline', color: 'primary' }
+  const summaryIcons = ['mdi-chart-box-outline', 'mdi-counter', 'mdi-sigma', 'mdi-clock-outline']
+  const readyCount = computed(() => reports.value.filter(r => r.status === 'ready').length)
+
   const statusLabel = { ready: 'Tersedia', soon: 'Segera', na: 'Tidak tersedia' }
   const statusColor = { ready: 'success', soon: 'warning', na: 'grey' }
 
@@ -91,70 +107,110 @@
 </script>
 
 <template>
-  <div>
-    <div class="d-flex align-center flex-wrap ga-3 mb-4">
-      <div class="text-h5 font-weight-bold">
+  <div class="vr">
+    <!-- Header -->
+    <v-sheet class="vr-hero pa-5 mb-5 text-white" rounded="lg">
+      <div class="d-flex align-center flex-wrap ga-3">
+        <v-avatar color="white" size="48" variant="tonal">
+          <v-icon :icon="active ? meta(active.group).icon : 'mdi-file-chart-outline'" size="28" />
+        </v-avatar>
+
+        <div>
+          <div class="text-overline" style="opacity: 0.8">
+            {{ active ? active.group : 'Pusat Laporan' }}
+          </div>
+
+          <div class="text-h5 font-weight-bold">{{ active ? active.title : 'Laporan Kendaraan' }}</div>
+
+          <div class="text-body-2" style="opacity: 0.85">
+            {{ active ? active.desc : `${readyCount} dari ${reports.length} laporan siap digunakan` }}
+          </div>
+        </div>
+
+        <v-spacer />
+
         <v-btn
           v-if="active"
-          class="mr-1"
-          icon="mdi-arrow-left"
-          variant="text"
+          color="white"
+          prepend-icon="mdi-arrow-left"
+          variant="tonal"
           @click="active = null"
+        >
+          Semua laporan
+        </v-btn>
+
+        <v-text-field
+          v-else
+          v-model="search"
+          bg-color="white"
+          clearable
+          density="compact"
+          hide-details
+          label="Cari laporan"
+          prepend-inner-icon="mdi-magnify"
+          style="max-width: 320px"
+          variant="solo"
         />
-        {{ active ? active.title : 'Laporan Kendaraan' }}
       </div>
-
-      <v-spacer />
-
-      <v-text-field
-        v-if="!active"
-        v-model="search"
-        clearable
-        density="compact"
-        hide-details
-        label="Cari laporan"
-        prepend-inner-icon="mdi-magnify"
-        style="max-width: 320px"
-        variant="outlined"
-      />
-    </div>
+    </v-sheet>
 
     <v-alert v-if="error" class="mb-4" type="error" variant="tonal">{{ error }}</v-alert>
 
     <!-- Daftar laporan -->
     <template v-if="!active">
       <div v-for="g in groups" :key="g.name" class="mb-6">
-        <div class="text-subtitle-1 font-weight-bold mb-2">{{ g.name }}</div>
+        <div class="d-flex align-center ga-2 mb-2">
+          <v-avatar :color="meta(g.name).color" size="30" variant="tonal">
+            <v-icon :icon="meta(g.name).icon" size="18" />
+          </v-avatar>
+
+          <div class="text-subtitle-1 font-weight-bold">{{ g.name }}</div>
+          <v-chip size="x-small" variant="tonal">{{ g.items.length }}</v-chip>
+        </div>
 
         <v-row dense>
           <v-col
             v-for="r in g.items"
             :key="r.key"
             cols="12"
-            md="4"
+            lg="4"
             sm="6"
           >
-            <v-card class="h-100" :disabled="false" variant="outlined" @click="open(r)">
-              <v-card-text>
+            <v-card
+              class="vr-card h-100"
+              :class="{ 'vr-card--off': r.status !== 'ready' }"
+              :style="{ '--accent': meta(g.name).hex }"
+              variant="outlined"
+              @click="open(r)"
+            >
+              <v-card-text class="d-flex flex-column h-100">
                 <div class="d-flex align-start ga-2">
+                  <v-icon class="mt-1" :color="meta(g.name).color" :icon="meta(g.name).icon" size="20" />
                   <div class="font-weight-medium flex-grow-1">{{ r.title }}</div>
-                  <v-chip :color="statusColor[r.status]" size="x-small" variant="tonal">{{ statusLabel[r.status] }}</v-chip>
                 </div>
 
-                <div class="text-body-2 text-medium-emphasis mt-1">{{ r.desc }}</div>
+                <div class="text-body-2 text-medium-emphasis mt-2 flex-grow-1">{{ r.desc }}</div>
+
+                <div class="d-flex align-center mt-3">
+                  <v-chip :color="statusColor[r.status]" size="x-small" variant="flat">{{ statusLabel[r.status] }}</v-chip>
+                  <v-chip v-if="r.source" class="ml-1" size="x-small" variant="tonal">{{ r.source === 'mceasy' ? 'McEasy' : 'TMS' }}</v-chip>
+                  <v-spacer />
+                  <v-icon class="vr-go" icon="mdi-arrow-right" size="18" />
+                </div>
               </v-card-text>
             </v-card>
           </v-col>
         </v-row>
       </div>
 
-      <div v-if="reports.length > 0 && groups.length === 0" class="text-medium-emphasis">Tidak ada laporan yang cocok.</div>
+      <div v-if="reports.length > 0 && groups.length === 0" class="text-center text-medium-emphasis py-10">
+        <v-icon icon="mdi-file-search-outline" size="48" />
+        <div>Tidak ada laporan yang cocok.</div>
+      </div>
     </template>
 
     <!-- Satu laporan -->
     <template v-else>
-      <div class="text-body-2 text-medium-emphasis mb-3">{{ active.desc }}</div>
-
       <v-card v-if="active.status === 'ready'" class="mb-4" variant="outlined">
         <v-card-text class="d-flex flex-wrap align-center ga-3">
           <template v-if="has('range')">
@@ -163,7 +219,8 @@
               density="compact"
               hide-details
               label="Dari"
-              style="max-width: 170px"
+              prepend-inner-icon="mdi-calendar-start"
+              style="max-width: 190px"
               type="date"
               variant="outlined"
             />
@@ -173,7 +230,8 @@
               density="compact"
               hide-details
               label="Sampai"
-              style="max-width: 170px"
+              prepend-inner-icon="mdi-calendar-end"
+              style="max-width: 190px"
               type="date"
               variant="outlined"
             />
@@ -187,7 +245,8 @@
             hide-details
             :items="plates"
             label="Unit (semua)"
-            style="max-width: 200px"
+            prepend-inner-icon="mdi-truck-outline"
+            style="max-width: 220px"
             variant="outlined"
           />
 
@@ -201,17 +260,20 @@
             item-value="id"
             :items="geofences"
             label="Geolokasi (semua)"
-            style="max-width: 240px"
+            prepend-inner-icon="mdi-map-marker-radius-outline"
+            style="max-width: 260px"
             variant="outlined"
           />
 
-          <v-btn color="primary" :loading="loading" prepend-icon="mdi-refresh" @click="load">Tampilkan</v-btn>
+          <v-spacer />
+          <v-btn color="primary" :loading="loading" prepend-icon="mdi-magnify" @click="load">Tampilkan</v-btn>
 
           <v-btn
+            color="success"
             :disabled="!result || result.rows.length === 0"
             :loading="exporting"
-            prepend-icon="mdi-download"
-            variant="outlined"
+            prepend-icon="mdi-file-delimited-outline"
+            variant="tonal"
             @click="exportCsv"
           >
             Unduh CSV
@@ -219,32 +281,52 @@
         </v-card-text>
       </v-card>
 
-      <v-progress-linear v-if="loading" class="mb-3" indeterminate />
+      <v-progress-linear
+        v-if="loading"
+        class="mb-3"
+        color="primary"
+        indeterminate
+        rounded
+      />
 
       <template v-if="result">
         <v-alert
           v-if="result.note"
-          class="mb-3"
-          density="compact"
+          class="mb-4"
+          density="comfortable"
+          :icon="active.status === 'ready' ? 'mdi-information-outline' : 'mdi-cancel'"
           :type="active.status === 'ready' ? 'info' : 'warning'"
           variant="tonal"
         >
           {{ result.note }}
         </v-alert>
 
-        <v-row v-if="result.summary.length > 0" class="mb-1" dense>
-          <v-col v-for="s in result.summary" :key="s.label" cols="6" md="3">
-            <v-card variant="tonal">
-              <v-card-text>
-                <div class="text-caption">{{ s.label }}</div>
-                <div class="text-h6">{{ s.value }}</div>
+        <v-row v-if="result.summary.length > 0" class="mb-2" dense>
+          <v-col v-for="(s, i) in result.summary" :key="s.label" cols="6" md="3">
+            <v-card class="vr-kpi" variant="flat">
+              <v-card-text class="d-flex align-center ga-3">
+                <v-avatar :color="meta(active.group).color" size="40" variant="tonal">
+                  <v-icon :icon="summaryIcons[i % summaryIcons.length]" />
+                </v-avatar>
+
+                <div>
+                  <div class="text-caption text-medium-emphasis">{{ s.label }}</div>
+                  <div class="text-h6 font-weight-bold">{{ s.value }}</div>
+                </div>
               </v-card-text>
             </v-card>
           </v-col>
         </v-row>
 
-        <v-card v-if="active.status === 'ready'" variant="outlined">
-          <v-table density="compact" fixed-header height="560">
+        <v-card v-if="active.status === 'ready'" class="overflow-hidden" variant="outlined">
+          <div class="d-flex align-center px-4 py-2 bg-surface-variant">
+            <v-icon class="mr-2" icon="mdi-table" size="18" />
+            <span class="text-body-2 font-weight-medium">{{ result.rows.length }} baris</span>
+            <v-spacer />
+            <span class="text-caption text-medium-emphasis">{{ result.from }} s/d {{ result.to }}</span>
+          </div>
+
+          <v-table class="vr-table" density="compact" fixed-header height="560">
             <thead>
               <tr>
                 <th v-for="c in result.columns" :key="c.key" :class="c.align === 'end' ? 'text-end' : ''">{{ c.label }}</th>
@@ -257,14 +339,60 @@
               </tr>
 
               <tr v-if="!loading && result.rows.length === 0">
-                <td class="text-center text-medium-emphasis py-6" :colspan="Math.max(1, result.columns.length)">Tidak ada data pada periode ini.</td>
+                <td class="text-center text-medium-emphasis py-10" :colspan="Math.max(1, result.columns.length)">
+                  <v-icon icon="mdi-database-off-outline" size="40" />
+                  <div>Tidak ada data pada periode ini.</div>
+                </td>
               </tr>
             </tbody>
           </v-table>
         </v-card>
+
+        <div v-else class="text-center text-medium-emphasis py-8">
+          <v-icon icon="mdi-cancel" size="48" />
+        </div>
 
         <div v-if="result.truncated" class="text-caption text-medium-emphasis mt-2">Menampilkan 2.000 baris pertama. Persempit periode atau unit.</div>
       </template>
     </template>
   </div>
 </template>
+
+<style scoped>
+.vr-hero {
+  background: linear-gradient(120deg, rgb(var(--v-theme-primary)) 0%, #5c6bc0 55%, #26a69a 100%);
+}
+.vr-card {
+  border-left: 4px solid var(--accent, rgb(var(--v-theme-primary)));
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.vr-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+}
+.vr-card--off {
+  opacity: 0.7;
+}
+.vr-go {
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.vr-card:hover .vr-go {
+  opacity: 1;
+  transform: translateX(3px);
+}
+.vr-kpi {
+  background: rgba(var(--v-theme-on-surface), 0.04);
+  border-radius: 12px;
+}
+.vr-table :deep(tbody tr:nth-child(even)) {
+  background: rgba(var(--v-theme-on-surface), 0.03);
+}
+.vr-table :deep(tbody tr:hover) {
+  background: rgba(var(--v-theme-primary), 0.08);
+}
+.vr-table :deep(th) {
+  font-weight: 600 !important;
+  white-space: nowrap;
+}
+</style>
