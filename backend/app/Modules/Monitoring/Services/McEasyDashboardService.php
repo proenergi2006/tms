@@ -96,6 +96,7 @@ class McEasyDashboardService
                     'last_seen_at' => $last?->setTimezone(config('app.timezone'))->toIso8601String(),
                     'fuel_liters' => $capacity > 0 ? round($level, 1) : null, 'fuel_capacity' => $capacity > 0 ? round($capacity, 1) : null,
                     'fuel_pct' => $capacity > 0 ? (int) round($level / $capacity * 100) : null,
+                    'lat' => is_numeric($row['latitude'] ?? null) ? (float) $row['latitude'] : null, 'lng' => is_numeric($row['longitude'] ?? null) ? (float) $row['longitude'] : null,
                     'sum_distance_km' => round((float) ($row['sumDistance'] ?? 0), 1),
                     'drive_time' => (string) ($row['sumDrivetimeFormatted'] ?? ''),
                 ];
@@ -132,7 +133,7 @@ class McEasyDashboardService
         $out = [];
         $missing = [];
         foreach (array_unique($ids) as $id) {
-            $hit = Cache::get("mceasy.dash.trips2.{$id}.{$start}.{$end}");
+            $hit = Cache::get("mceasy.dash.trips3.{$id}.{$start}.{$end}");
             if ($hit !== null) {
                 $out[$id] = $hit;
             } else {
@@ -157,7 +158,7 @@ class McEasyDashboardService
                     continue;
                 }
                 $out[$id] = $this->summarize((array) $r->json('data'));
-                Cache::put("mceasy.dash.trips2.{$id}.{$start}.{$end}", $out[$id], 600);
+                Cache::put("mceasy.dash.trips3.{$id}.{$start}.{$end}", $out[$id], 600);
             }
         }
 
@@ -169,8 +170,13 @@ class McEasyDashboardService
     {
         $trips = array_values(array_filter((array) ($data['summaryTrips'] ?? []), fn ($t) => is_array($t) && ($t['type'] ?? 'M') === 'M'));
         $daily = [];
+        $segments = [];
         $max = 0.0;
         foreach ($trips as $t) {
+            $segments[] = [
+                'start' => Carbon::parse($t['startTime'])->utc()->toIso8601String(), 'stop' => Carbon::parse($t['stopTime'])->utc()->toIso8601String(),
+                'km' => (float) ($t['tripMileage'] ?? 0), 'max' => (float) ($t['maxSpeed'] ?? 0),
+            ];
             $day = Carbon::parse($t['startTime'])->setTimezone(self::TZ)->toDateString();
             $secs = (int) max(0, Carbon::parse($t['startTime'])->diffInSeconds(Carbon::parse($t['stopTime']), false));
             $daily[$day]['km'] = ($daily[$day]['km'] ?? 0) + (float) ($t['tripMileage'] ?? 0);
@@ -186,6 +192,7 @@ class McEasyDashboardService
             'engine_seconds' => $this->seconds((string) ($data['totalHourStart'] ?? '')),
             'max_speed' => $max,
             'daily' => $daily,
+            'segments' => $segments,
         ];
     }
 
@@ -193,6 +200,27 @@ class McEasyDashboardService
     private function seconds(string $hms): int
     {
         return preg_match('/^(\d+):(\d{2}):(\d{2})$/', trim($hms), $m) ? ((int) $m[1] * 3600) + ((int) $m[2] * 60) + (int) $m[3] : 0;
+    }
+
+    /**
+     * Unit yang boleh dilihat user (satu record per plat), dipakai layanan laporan.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public function unitsFor(User $user, ?int $branchId): array
+    {
+        return $this->configured() ? $this->scoped($this->vehicles(), $this->plates($user, $branchId)) : [];
+    }
+
+    /**
+     * Ringkasan /trips per vehicleId (cache 10 menit), termasuk segmen perjalanan dan rekap harian.
+     *
+     * @param  array<int, int>  $ids
+     * @return array<int, array<string, mixed>>
+     */
+    public function tripData(array $ids, Carbon $from, Carbon $to): array
+    {
+        return $this->trips($ids, $from, $to);
     }
 
     /** @param array<string, array<string, mixed>> $units @param array<int, string> $plates @return array<string, array<string, mixed>> */
@@ -429,6 +457,7 @@ class McEasyDashboardService
 
         return [
             'available' => true, 'from' => $from->toDateString(), 'to' => $to->toDateString(),
+            'rows' => $rows,
             'standard' => ['kml' => $kml, 'price' => $price],
             'filters' => $filters, 'selected_plates' => array_keys($units),
             'summary' => [

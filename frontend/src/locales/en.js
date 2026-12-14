@@ -50,6 +50,7 @@ export default {
     logisticsDashboard: 'Logistics Dashboard',
     videoHistory: 'Video History',
     vehicleMedia: 'Vehicle Media',
+    vehicleReports: 'Vehicle Reports',
     tripHistory: 'Trip History',
     podAccounts: 'POD Accounts',
     masterData: 'Master Data',

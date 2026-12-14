@@ -87,6 +87,45 @@ class MonitoringController extends Controller
         return response()->json(['data' => $dash->fuel($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null, $from, $to, $d['type'] ?? null, $d['plate'] ?? null)]);
     }
 
+    /** GET /monitoring/reports — daftar 31 laporan + pilihan plat dan geolokasi. */
+    public function reportCatalog(Request $request, \App\Modules\Monitoring\Services\McEasyReportService $reports)
+    {
+        $branch = $request->filled('branch_id') ? (int) $request->query('branch_id') : null;
+
+        return response()->json(['data' => ['reports' => $reports->catalog(), 'plates' => $reports->plates($request->user(), $branch), 'geofences' => $reports->geofences()]]);
+    }
+
+    /** GET /monitoring/reports/{key}?from&to&plate&geofence_id[&format=csv] */
+    public function reportRun(Request $request, string $key, \App\Modules\Monitoring\Services\McEasyReportService $reports)
+    {
+        $d = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'], 'plate' => ['nullable', 'string', 'max:30'], 'geofence_id' => ['nullable', 'integer'], 'format' => ['nullable', 'in:json,csv']]);
+        $to = isset($d['to']) ? Carbon::parse($d['to'], 'Asia/Jakarta')->endOfDay() : now('Asia/Jakarta');
+        $from = isset($d['from']) ? Carbon::parse($d['from'], 'Asia/Jakarta')->startOfDay() : $to->copy()->subDays(6)->startOfDay();
+        abort_if($from->diffInDays($to) > 62, 422, 'Rentang maksimal 62 hari.');
+
+        $result = $reports->run($key, $request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null, $from, $to, $d['plate'] ?? null, isset($d['geofence_id']) ? (int) $d['geofence_id'] : null);
+        $result['from'] = $from->toDateString();
+        $result['to'] = $to->toDateString();
+
+        if (($d['format'] ?? 'json') !== 'csv') {
+            return response()->json(['data' => $result]);
+        }
+
+        // CSV dengan BOM supaya Excel membaca UTF-8; sel diawali = + - @ diberi tanda kutip agar tidak dieksekusi sebagai rumus.
+        $safe = fn ($v) => is_string($v) && $v !== '' && in_array($v[0], ['=', '+', '-', '@'], true) && ! is_numeric($v) && ! preg_match('/^-$/', $v) ? "'".$v : $v;
+        $name = 'laporan-'.$key.'-'.$from->format('Ymd').'-'.$to->format('Ymd').'.csv';
+
+        return response()->streamDownload(function () use ($result, $safe) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, array_column($result['columns'], 'label'));
+            foreach ($result['rows'] as $row) {
+                fputcsv($out, array_map(fn ($c) => $safe($row[$c['key']] ?? ''), $result['columns']));
+            }
+            fclose($out);
+        }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     /** GET /monitoring/trail-units — plat yang boleh dilihat jalurnya. */
     public function trailUnits(Request $request, TripTrailService $trail)
     {

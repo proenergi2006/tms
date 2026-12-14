@@ -50,6 +50,7 @@ export default {
     logisticsDashboard: 'Dashboard Logistik',
     videoHistory: 'Riwayat Video',
     vehicleMedia: 'Media Kendaraan',
+    vehicleReports: 'Laporan Kendaraan',
     tripHistory: 'Riwayat Perjalanan',
     podAccounts: 'Akun POD',
     masterData: 'Master Data',
