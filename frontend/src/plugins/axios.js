@@ -1,4 +1,5 @@
 import axios from 'axios'
+import i18n from '@/plugins/i18n'
 import router from '@/router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -16,6 +17,8 @@ api.interceptors.request.use(config => {
   if (auth.token) {
     config.headers.Authorization = `Bearer ${auth.token}`
   }
+  // Bahasa pilihan pengguna, supaya teks yang dibentuk backend (mis. Laporan Kendaraan) ikut diterjemahkan.
+  config.headers['X-App-Locale'] = i18n.global.locale.value
   return config
 })
 

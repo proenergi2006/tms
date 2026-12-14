@@ -101,7 +101,7 @@ class MonitoringController extends Controller
         $d = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'], 'plate' => ['nullable', 'string', 'max:30'], 'geofence_id' => ['nullable', 'integer'], 'format' => ['nullable', 'in:json,csv']]);
         $to = isset($d['to']) ? Carbon::parse($d['to'], 'Asia/Jakarta')->endOfDay() : now('Asia/Jakarta');
         $from = isset($d['from']) ? Carbon::parse($d['from'], 'Asia/Jakarta')->startOfDay() : $to->copy()->subDays(6)->startOfDay();
-        abort_if($from->diffInDays($to) > 62, 422, 'Rentang maksimal 62 hari.');
+        abort_if($from->diffInDays($to) > 62, 422, \App\Modules\Monitoring\Services\ReportText::tr('Rentang maksimal 62 hari.'));
 
         $result = $reports->run($key, $request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null, $from, $to, $d['plate'] ?? null, isset($d['geofence_id']) ? (int) $d['geofence_id'] : null);
         $result['from'] = $from->toDateString();

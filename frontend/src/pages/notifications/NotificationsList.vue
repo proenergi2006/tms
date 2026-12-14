@@ -1,8 +1,8 @@
 <script setup>
-  import { useAuthStore } from '@/stores/auth'
   import { computed, ref } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { notificationsApi } from '@/api/assets'
+  import { useAuthStore } from '@/stores/auth'
   import { formatDateTime } from '@/utils/format'
 
   // Riwayat Notifikasi — daftar lengkap (bell di topbar hanya menampilkan

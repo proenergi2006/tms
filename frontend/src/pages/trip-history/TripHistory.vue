@@ -1,11 +1,13 @@
 <script setup>
   import L from 'leaflet'
   import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+  import { useI18n } from 'vue-i18n'
   import { logisticsApi } from '@/api/logistics'
   import { addBaseLayer } from '@/utils/map'
   import 'leaflet/dist/leaflet.css'
 
   // Riwayat perjalanan: jalur unit dari titik GPS McEasy, diwarnai menurut kecepatan.
+  const { t, locale } = useI18n()
   const units = ref([])
   const plate = ref(null)
   const start = ref('')
@@ -18,8 +20,8 @@
   let layer = null
 
   const stats = computed(() => result.value?.stats)
-  const hm = iso => (iso ? new Date(iso).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-')
-  const duration = m => (m === null || m === undefined ? '-' : `${Math.floor(m / 60)} j ${m % 60} m`)
+  const hm = iso => (iso ? new Date(iso).toLocaleString(locale.value === 'en' ? 'en-US' : 'id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-')
+  const duration = m => (m === null || m === undefined ? '-' : `${Math.floor(m / 60)} ${t('tripHistory.hourShort')} ${m % 60} ${t('tripHistory.minShort')}`)
   function speedColor (s) {
     if (s === null || s < 1) return '#9E9E9E'
     if (s < 40) return '#43A047'
@@ -49,13 +51,13 @@
       const a = points[i - 1]
       const b = points[i]
       L.polyline([[a.lat, a.lng], [b.lat, b.lng]], { color: speedColor(b.speed), weight: 5, opacity: 0.9 })
-        .bindTooltip(`${hm(b.time)} · ${Math.round(b.speed ?? 0)} km/j${b.address ? `<br>${b.address}` : ''}`, { sticky: true })
+        .bindTooltip(`${hm(b.time)} · ${Math.round(b.speed ?? 0)} ${t('tripHistory.kmh')}${b.address ? `<br>${b.address}` : ''}`, { sticky: true })
         .addTo(layer)
     }
     const first = points[0]
     const last = points.at(-1)
-    L.circleMarker([first.lat, first.lng], { radius: 9, color: '#fff', weight: 2, fillColor: '#43A047', fillOpacity: 1 }).bindTooltip(`Mulai · ${hm(first.time)}`).addTo(layer)
-    L.circleMarker([last.lat, last.lng], { radius: 9, color: '#fff', weight: 2, fillColor: '#D32F2F', fillOpacity: 1 }).bindTooltip(`Selesai · ${hm(last.time)}`).addTo(layer)
+    L.circleMarker([first.lat, first.lng], { radius: 9, color: '#fff', weight: 2, fillColor: '#43A047', fillOpacity: 1 }).bindTooltip(`${t('tripHistory.started')} · ${hm(first.time)}`).addTo(layer)
+    L.circleMarker([last.lat, last.lng], { radius: 9, color: '#fff', weight: 2, fillColor: '#D32F2F', fillOpacity: 1 }).bindTooltip(`${t('tripHistory.finished')} · ${hm(last.time)}`).addTo(layer)
     map.fitBounds(points.map(p => [p.lat, p.lng]), { padding: [30, 30] })
     nextTick(() => map.invalidateSize())
   }
@@ -72,13 +74,13 @@
       })
       result.value = data.data
       if (!data.data.available) {
-        message.value = 'Riwayat perjalanan tidak bisa diambil dari McEasy saat ini.'
+        message.value = t('tripHistory.unavailable')
       } else if (data.data.points.length === 0) {
-        message.value = 'Tidak ada data posisi unit ini di rentang waktu tersebut.'
+        message.value = t('tripHistory.noPoints')
       }
       draw(data.data.points)
     } catch (error) {
-      message.value = error.response?.data?.message ?? error.response?.data?.errors?.end?.[0] ?? 'Riwayat perjalanan tidak bisa dimuat.'
+      message.value = error.response?.data?.message ?? error.response?.data?.errors?.end?.[0] ?? t('tripHistory.loadFailed')
     } finally {
       loading.value = false
     }
@@ -100,8 +102,8 @@
 
 <template>
   <div>
-    <h2 class="text-h5 mb-1">Riwayat Perjalanan</h2>
-    <p class="text-medium-emphasis mb-4">Jalur unit dari GPS McEasy. Pilih unit dan rentang waktu (maksimal 48 jam).</p>
+    <h2 class="text-h5 mb-1">{{ t('tripHistory.title') }}</h2>
+    <p class="text-medium-emphasis mb-4">{{ t('tripHistory.subtitle') }}</p>
 
     <v-card class="pa-4 mb-4">
       <v-row dense>
@@ -110,7 +112,7 @@
             v-model="plate"
             hide-details
             :items="units"
-            label="Unit"
+            :label="t('tripHistory.unit')"
           />
         </v-col>
 
@@ -118,7 +120,7 @@
           <v-text-field
             v-model="start"
             hide-details
-            label="Mulai"
+            :label="t('tripHistory.start')"
             type="datetime-local"
           />
         </v-col>
@@ -127,7 +129,7 @@
           <v-text-field
             v-model="end"
             hide-details
-            label="Selesai"
+            :label="t('tripHistory.end')"
             type="datetime-local"
           />
         </v-col>
@@ -140,7 +142,7 @@
             :loading="loading"
             prepend-icon="mdi-map-marker-path"
             @click="show"
-          >Tampilkan jalur</v-btn>
+          >{{ t('tripHistory.show') }}</v-btn>
         </v-col>
       </v-row>
     </v-card>
@@ -153,20 +155,20 @@
     >{{ message }}</v-alert>
 
     <v-row v-if="stats && stats.count > 0" class="mb-2" dense>
-      <v-col cols="6" md="3"><v-card class="pa-3"><div class="text-caption">Jarak</div><div class="text-h6">{{ stats.distance_km }} km</div></v-card></v-col>
-      <v-col cols="6" md="3"><v-card class="pa-3"><div class="text-caption">Durasi</div><div class="text-h6">{{ duration(stats.duration_minutes) }}</div></v-card></v-col>
-      <v-col cols="6" md="3"><v-card class="pa-3"><div class="text-caption">Kecepatan maks</div><div class="text-h6">{{ Math.round(stats.max_speed ?? 0) }} km/j</div></v-card></v-col>
-      <v-col cols="6" md="3"><v-card class="pa-3"><div class="text-caption">Waktu</div><div class="text-body-2">{{ hm(stats.started_at) }} → {{ hm(stats.ended_at) }}</div></v-card></v-col>
+      <v-col cols="6" md="3"><v-card class="pa-3"><div class="text-caption">{{ t('tripHistory.distance') }}</div><div class="text-h6">{{ stats.distance_km }} km</div></v-card></v-col>
+      <v-col cols="6" md="3"><v-card class="pa-3"><div class="text-caption">{{ t('tripHistory.duration') }}</div><div class="text-h6">{{ duration(stats.duration_minutes) }}</div></v-card></v-col>
+      <v-col cols="6" md="3"><v-card class="pa-3"><div class="text-caption">{{ t('tripHistory.maxSpeed') }}</div><div class="text-h6">{{ Math.round(stats.max_speed ?? 0) }} {{ t('tripHistory.kmh') }}</div></v-card></v-col>
+      <v-col cols="6" md="3"><v-card class="pa-3"><div class="text-caption">{{ t('tripHistory.time') }}</div><div class="text-body-2">{{ hm(stats.started_at) }} → {{ hm(stats.ended_at) }}</div></v-card></v-col>
     </v-row>
 
     <v-card class="pa-3">
       <div ref="mapEl" class="tr-map" />
 
       <div class="d-flex flex-wrap ga-4 mt-2 text-caption">
-        <span class="d-flex align-center ga-1"><span class="tr-dot" style="background:#9E9E9E" />Berhenti</span>
-        <span class="d-flex align-center ga-1"><span class="tr-dot" style="background:#43A047" />&lt; 40 km/j</span>
-        <span class="d-flex align-center ga-1"><span class="tr-dot" style="background:#FB8C00" />40–80 km/j</span>
-        <span class="d-flex align-center ga-1"><span class="tr-dot" style="background:#D32F2F" />&gt; 80 km/j</span>
+        <span class="d-flex align-center ga-1"><span class="tr-dot" style="background:#9E9E9E" />{{ t('tripHistory.legendStop') }}</span>
+        <span class="d-flex align-center ga-1"><span class="tr-dot" style="background:#43A047" />&lt; 40 {{ t('tripHistory.kmh') }}</span>
+        <span class="d-flex align-center ga-1"><span class="tr-dot" style="background:#FB8C00" />40–80 {{ t('tripHistory.kmh') }}</span>
+        <span class="d-flex align-center ga-1"><span class="tr-dot" style="background:#D32F2F" />&gt; 80 {{ t('tripHistory.kmh') }}</span>
       </div>
     </v-card>
   </div>

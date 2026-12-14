@@ -1,10 +1,12 @@
 <script setup>
   import { computed, onMounted, ref } from 'vue'
+  import { useI18n } from 'vue-i18n'
   import { logisticsApi } from '@/api/logistics'
   import { downloadBlob } from '@/utils/download'
 
   // Laporan kendaraan mengikuti 31 laporan di McEasy. Data diambil dari API McEasy atau dari data TMS;
   // laporan yang datanya tidak disediakan McEasy tetap tampil dengan alasannya.
+  const { t } = useI18n()
   const reports = ref([])
   const plates = ref([])
   const geofences = ref([])
@@ -33,11 +35,10 @@
     'Power Take Off (PTO)': { icon: 'mdi-engine-outline', color: 'purple', hex: '#9c27b0' },
     'Pengemudi': { icon: 'mdi-account-tie-outline', color: 'green', hex: '#4caf50' },
   }
-  const meta = name => groupMeta[name] ?? { icon: 'mdi-file-chart-outline', color: 'primary' }
+  const meta = key => groupMeta[key] ?? { icon: 'mdi-file-chart-outline', color: 'primary' }
   const summaryIcons = ['mdi-chart-box-outline', 'mdi-counter', 'mdi-sigma', 'mdi-clock-outline']
   const readyCount = computed(() => reports.value.filter(r => r.status === 'ready').length)
 
-  const statusLabel = { ready: 'Tersedia', soon: 'Segera', na: 'Tidak tersedia' }
   const statusColor = { ready: 'success', soon: 'warning', na: 'grey' }
 
   const groups = computed(() => {
@@ -45,10 +46,10 @@
     const map = new Map()
     for (const r of reports.value) {
       if (q && !r.title.toLowerCase().includes(q) && !r.desc.toLowerCase().includes(q)) continue
-      if (!map.has(r.group)) map.set(r.group, [])
-      map.get(r.group).push(r)
+      if (!map.has(r.group_key)) map.set(r.group_key, { name: r.group, items: [] })
+      map.get(r.group_key).items.push(r)
     }
-    return [...map.entries()].map(([name, items]) => ({ name, items }))
+    return [...map.entries()].map(([key, v]) => ({ key, name: v.name, items: v.items }))
   })
   const has = f => active.value?.filters?.includes(f)
 
@@ -76,7 +77,7 @@
       result.value = data.data
     } catch (error_) {
       result.value = null
-      error.value = error_.response?.data?.message ?? 'Laporan tidak bisa dimuat.'
+      error.value = error_.response?.data?.message ?? t('vehicleReports.loadFailed')
     } finally {
       loading.value = false
     }
@@ -88,7 +89,7 @@
       const { data } = await logisticsApi.reportCsv(active.value.key, params())
       downloadBlob(data, `laporan-${active.value.key}-${from.value}-${to.value}.csv`)
     } catch {
-      error.value = 'Unduhan gagal.'
+      error.value = t('vehicleReports.downloadFailed')
     } finally {
       exporting.value = false
     }
@@ -101,7 +102,7 @@
       plates.value = data.data.plates
       geofences.value = data.data.geofences
     } catch {
-      error.value = 'Daftar laporan tidak bisa dimuat.'
+      error.value = t('vehicleReports.catalogFailed')
     }
   })
 </script>
@@ -112,18 +113,18 @@
     <v-sheet class="vr-hero pa-5 mb-5 text-white" rounded="lg">
       <div class="d-flex align-center flex-wrap ga-3">
         <v-avatar color="white" size="48" variant="tonal">
-          <v-icon :icon="active ? meta(active.group).icon : 'mdi-file-chart-outline'" size="28" />
+          <v-icon :icon="active ? meta(active.group_key).icon : 'mdi-file-chart-outline'" size="28" />
         </v-avatar>
 
         <div>
           <div class="text-overline" style="opacity: 0.8">
-            {{ active ? active.group : 'Pusat Laporan' }}
+            {{ active ? active.group : t('vehicleReports.hero') }}
           </div>
 
-          <div class="text-h5 font-weight-bold">{{ active ? active.title : 'Laporan Kendaraan' }}</div>
+          <div class="text-h5 font-weight-bold">{{ active ? active.title : t('vehicleReports.title') }}</div>
 
           <div class="text-body-2" style="opacity: 0.85">
-            {{ active ? active.desc : `${readyCount} dari ${reports.length} laporan siap digunakan` }}
+            {{ active ? active.desc : t('vehicleReports.readyOf', { ready: readyCount, total: reports.length }) }}
           </div>
         </div>
 
@@ -136,7 +137,7 @@
           variant="tonal"
           @click="active = null"
         >
-          Semua laporan
+          {{ t('vehicleReports.all') }}
         </v-btn>
 
         <v-text-field
@@ -146,7 +147,7 @@
           clearable
           density="compact"
           hide-details
-          label="Cari laporan"
+          :label="t('vehicleReports.search')"
           prepend-inner-icon="mdi-magnify"
           style="max-width: 320px"
           variant="solo"
@@ -158,10 +159,10 @@
 
     <!-- Daftar laporan -->
     <template v-if="!active">
-      <div v-for="g in groups" :key="g.name" class="mb-6">
+      <div v-for="g in groups" :key="g.key" class="mb-6">
         <div class="d-flex align-center ga-2 mb-2">
-          <v-avatar :color="meta(g.name).color" size="30" variant="tonal">
-            <v-icon :icon="meta(g.name).icon" size="18" />
+          <v-avatar :color="meta(g.key).color" size="30" variant="tonal">
+            <v-icon :icon="meta(g.key).icon" size="18" />
           </v-avatar>
 
           <div class="text-subtitle-1 font-weight-bold">{{ g.name }}</div>
@@ -179,21 +180,21 @@
             <v-card
               class="vr-card h-100"
               :class="{ 'vr-card--off': r.status !== 'ready' }"
-              :style="{ '--accent': meta(g.name).hex }"
+              :style="{ '--accent': meta(g.key).hex }"
               variant="outlined"
               @click="open(r)"
             >
               <v-card-text class="d-flex flex-column h-100">
                 <div class="d-flex align-start ga-2">
-                  <v-icon class="mt-1" :color="meta(g.name).color" :icon="meta(g.name).icon" size="20" />
+                  <v-icon class="mt-1" :color="meta(g.key).color" :icon="meta(g.key).icon" size="20" />
                   <div class="font-weight-medium flex-grow-1">{{ r.title }}</div>
                 </div>
 
                 <div class="text-body-2 text-medium-emphasis mt-2 flex-grow-1">{{ r.desc }}</div>
 
                 <div class="d-flex align-center mt-3">
-                  <v-chip :color="statusColor[r.status]" size="x-small" variant="flat">{{ statusLabel[r.status] }}</v-chip>
-                  <v-chip v-if="r.source" class="ml-1" size="x-small" variant="tonal">{{ r.source === 'mceasy' ? 'McEasy' : 'TMS' }}</v-chip>
+                  <v-chip :color="statusColor[r.status]" size="x-small" variant="flat">{{ t(`vehicleReports.status.${r.status}`) }}</v-chip>
+                  <v-chip v-if="r.source" class="ml-1" size="x-small" variant="tonal">{{ t(`vehicleReports.source.${r.source}`) }}</v-chip>
                   <v-spacer />
                   <v-icon class="vr-go" icon="mdi-arrow-right" size="18" />
                 </div>
@@ -205,7 +206,7 @@
 
       <div v-if="reports.length > 0 && groups.length === 0" class="text-center text-medium-emphasis py-10">
         <v-icon icon="mdi-file-search-outline" size="48" />
-        <div>Tidak ada laporan yang cocok.</div>
+        <div>{{ t('vehicleReports.noMatch') }}</div>
       </div>
     </template>
 
@@ -218,7 +219,7 @@
               v-model="from"
               density="compact"
               hide-details
-              label="Dari"
+              :label="t('vehicleReports.from')"
               prepend-inner-icon="mdi-calendar-start"
               style="max-width: 190px"
               type="date"
@@ -229,7 +230,7 @@
               v-model="to"
               density="compact"
               hide-details
-              label="Sampai"
+              :label="t('vehicleReports.to')"
               prepend-inner-icon="mdi-calendar-end"
               style="max-width: 190px"
               type="date"
@@ -244,7 +245,7 @@
             density="compact"
             hide-details
             :items="plates"
-            label="Unit (semua)"
+            :label="t('vehicleReports.unitAll')"
             prepend-inner-icon="mdi-truck-outline"
             style="max-width: 220px"
             variant="outlined"
@@ -259,14 +260,14 @@
             item-title="name"
             item-value="id"
             :items="geofences"
-            label="Geolokasi (semua)"
+            :label="t('vehicleReports.geofenceAll')"
             prepend-inner-icon="mdi-map-marker-radius-outline"
             style="max-width: 260px"
             variant="outlined"
           />
 
           <v-spacer />
-          <v-btn color="primary" :loading="loading" prepend-icon="mdi-magnify" @click="load">Tampilkan</v-btn>
+          <v-btn color="primary" :loading="loading" prepend-icon="mdi-magnify" @click="load">{{ t('vehicleReports.show') }}</v-btn>
 
           <v-btn
             color="success"
@@ -276,7 +277,7 @@
             variant="tonal"
             @click="exportCsv"
           >
-            Unduh CSV
+            {{ t('vehicleReports.csv') }}
           </v-btn>
         </v-card-text>
       </v-card>
@@ -305,7 +306,7 @@
           <v-col v-for="(s, i) in result.summary" :key="s.label" cols="6" md="3">
             <v-card class="vr-kpi" variant="flat">
               <v-card-text class="d-flex align-center ga-3">
-                <v-avatar :color="meta(active.group).color" size="40" variant="tonal">
+                <v-avatar :color="meta(active.group_key).color" size="40" variant="tonal">
                   <v-icon :icon="summaryIcons[i % summaryIcons.length]" />
                 </v-avatar>
 
@@ -321,9 +322,9 @@
         <v-card v-if="active.status === 'ready'" class="overflow-hidden" variant="outlined">
           <div class="d-flex align-center px-4 py-2 bg-surface-variant">
             <v-icon class="mr-2" icon="mdi-table" size="18" />
-            <span class="text-body-2 font-weight-medium">{{ result.rows.length }} baris</span>
+            <span class="text-body-2 font-weight-medium">{{ t('vehicleReports.rows', { n: result.rows.length }) }}</span>
             <v-spacer />
-            <span class="text-caption text-medium-emphasis">{{ result.from }} s/d {{ result.to }}</span>
+            <span class="text-caption text-medium-emphasis">{{ t('vehicleReports.range', { from: result.from, to: result.to }) }}</span>
           </div>
 
           <v-table class="vr-table" density="compact" fixed-header height="560">
@@ -341,7 +342,7 @@
               <tr v-if="!loading && result.rows.length === 0">
                 <td class="text-center text-medium-emphasis py-10" :colspan="Math.max(1, result.columns.length)">
                   <v-icon icon="mdi-database-off-outline" size="40" />
-                  <div>Tidak ada data pada periode ini.</div>
+                  <div>{{ t('vehicleReports.noData') }}</div>
                 </td>
               </tr>
             </tbody>
@@ -352,7 +353,7 @@
           <v-icon icon="mdi-cancel" size="48" />
         </div>
 
-        <div v-if="result.truncated" class="text-caption text-medium-emphasis mt-2">Menampilkan 2.000 baris pertama. Persempit periode atau unit.</div>
+        <div v-if="result.truncated" class="text-caption text-medium-emphasis mt-2">{{ t('vehicleReports.truncated') }}</div>
       </template>
     </template>
   </div>

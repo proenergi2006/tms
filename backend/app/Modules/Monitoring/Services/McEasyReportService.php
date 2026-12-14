@@ -79,7 +79,8 @@ class McEasyReportService
     /** @return array<int, array<string, mixed>> */
     public function catalog(): array
     {
-        return collect(self::CATALOG)->map(fn ($d, $key) => ['key' => $key, 'filters' => []] + $d)->values()->all();
+        return collect(self::CATALOG)->map(fn ($d, $key) => ['key' => $key, 'filters' => [], 'group_key' => $d['group'], 'group' => ReportText::tr($d['group']), 'title' => ReportText::tr($d['title']), 'desc' => ReportText::tr($d['desc']),
+            'note' => isset($d['note']) ? ReportText::tr($d['note']) : null] + $d)->values()->all();
     }
 
     /** @return array<int, string> plat untuk pilihan filter: armada TMS dan unit McEasy */
@@ -144,7 +145,7 @@ class McEasyReportService
             'manajemen-pengemudi' => $this->drivers($user, $plate, $from, $to, false),
             'ringkasan-operasional-pengemudi' => $this->drivers($user, $plate, $from, $to, true),
         };
-        $result['note'] = $result['note'] ?? ($def['note'] ?? null);
+        $result['note'] = $result['note'] ?? (isset($def['note']) ? ReportText::tr($def['note']) : null);
 
         return $result;
     }
@@ -214,7 +215,7 @@ class McEasyReportService
 
         return $this->result([$this->col('plate', 'Plat'), $this->col('trips', 'Trip', true), $this->col('km', 'Jarak (km)', true), $this->col('move', 'Durasi', true), $this->col('avg', 'Kec. rata-rata (km/j)', true), $this->col('max', 'Kec. maks (km/j)', true), $this->col('fuel', 'Estimasi BBM (L)', true)],
             $rows, [['label' => 'Total jarak', 'value' => number_format(array_sum(array_column($rows, 'km')), 2, ',', '.').' km'], ['label' => 'Estimasi BBM', 'value' => number_format(array_sum(array_column($rows, 'fuel')), 2, ',', '.').' L']],
-            'Estimasi BBM = jarak ÷ '.number_format($kml, 1, ',', '.').' km/L (bukan sensor).');
+            ReportText::tr('Estimasi BBM = jarak ÷ ').number_format($kml, 1, ',', '.').ReportText::tr(' km/L (bukan sensor).'));
     }
 
     private function dailyUsage(User $user, ?int $branchId, ?string $plate, Carbon $from, Carbon $to): array
@@ -340,7 +341,7 @@ class McEasyReportService
             }
         } catch (Throwable $e) {
             Log::warning('McEasy laporan: gagal mengambil durasi geolokasi.', ['exception' => $e->getMessage()]);
-            $errors[] = 'tidak ada jawaban dari McEasy';
+            $errors[] = ReportText::tr('tidak ada jawaban dari McEasy');
         }
         usort($items, fn ($a, $b) => strcmp((string) ($b['geolocationIn'] ?? ''), (string) ($a['geolocationIn'] ?? '')));
         $rows = array_map(fn ($i) => ['plate' => preg_replace('/\s*-\s*CAM$/i', '', (string) ($i['licensePlate'] ?? '')), 'driver' => ($i['driverName'] ?? '') ?: '-', 'fence' => $i['fenceName'] ?? '-',
@@ -405,14 +406,14 @@ class McEasyReportService
             $odo = $f->currentOdometer();
 
             return ['plate' => $f->plate_number, 'last' => $f->last_service_at ? Carbon::parse($f->last_service_at)->format('d/m/Y') : '-',
-                'interval' => implode(' / ', array_filter([$f->service_interval_months ? $f->service_interval_months.' bln' : null, $f->service_interval_km ? number_format($f->service_interval_km, 0, ',', '.').' km' : null, $f->service_interval_engine_hours ? $f->service_interval_engine_hours.' jam' : null])) ?: '-',
+                'interval' => implode(' / ', array_filter([$f->service_interval_months ? $f->service_interval_months.ReportText::tr(' bln') : null, $f->service_interval_km ? number_format($f->service_interval_km, 0, ',', '.').' km' : null, $f->service_interval_engine_hours ? $f->service_interval_engine_hours.ReportText::tr(' jam') : null])) ?: '-',
                 'next' => $next ? $next->format('d/m/Y') : '-', 'odo' => $odo !== null ? number_format($odo, 0, ',', '.') : '-',
                 'since' => $odo !== null && $f->last_service_odometer !== null ? number_format($odo - $f->last_service_odometer, 0, ',', '.') : '-',
-                'status' => ! $configured ? 'Jadwal belum diatur' : ($due !== [] ? 'Perlu servis ('.implode(', ', array_map(fn ($r) => ['km' => 'km', 'engine_hours' => 'jam mesin', 'time' => 'waktu'][$r] ?? $r, $due)).')' : 'Aman')];
+                'status' => ! $configured ? 'Jadwal belum diatur' : ($due !== [] ? ReportText::tr('Perlu servis').' ('.implode(', ', array_map(fn ($r) => ReportText::tr(['km' => 'km', 'engine_hours' => 'jam mesin', 'time' => 'waktu'][$r] ?? $r), $due)).')' : 'Aman')];
         })->all();
 
         return $this->result([$this->col('plate', 'Plat'), $this->col('last', 'Servis terakhir'), $this->col('interval', 'Interval servis'), $this->col('next', 'Jatuh tempo (waktu)'), $this->col('odo', 'Odometer terakhir (log BBM)', true), $this->col('since', 'Km sejak servis', true), $this->col('status', 'Status')], $rows,
-            [['label' => 'Perlu servis', 'value' => (string) count(array_filter($rows, fn ($r) => str_starts_with($r['status'], 'Perlu')))]]);
+            [['label' => 'Perlu servis', 'value' => (string) count(array_filter($rows, fn ($r) => str_starts_with($r['status'], ReportText::tr('Perlu servis'))))]]);
     }
 
     private function fuelHistory(User $user, ?int $branchId, ?string $plate, Carbon $from, Carbon $to): array
@@ -486,9 +487,11 @@ class McEasyReportService
     private function result(array $columns, array $rows, array $summary = [], ?string $note = null): array
     {
         $truncated = count($rows) > self::MAX_ROWS;
-        $rows = array_map(fn ($r) => array_filter($r, fn ($k) => ! str_starts_with((string) $k, '_'), ARRAY_FILTER_USE_KEY), array_slice($rows, 0, self::MAX_ROWS));
+        $rows = array_map(fn ($r) => array_map(fn ($v) => is_string($v) ? ReportText::tr($v) : $v, array_filter($r, fn ($k) => ! str_starts_with((string) $k, '_'), ARRAY_FILTER_USE_KEY)), array_slice($rows, 0, self::MAX_ROWS));
+        $columns = array_map(fn ($c) => ['label' => ReportText::tr($c['label'])] + $c, $columns);
+        $summary = array_map(fn ($s) => ['label' => ReportText::tr($s['label'])] + $s, $summary);
 
-        return ['columns' => $columns, 'rows' => array_values($rows), 'summary' => $summary, 'note' => $note, 'truncated' => $truncated];
+        return ['columns' => $columns, 'rows' => array_values($rows), 'summary' => $summary, 'note' => $note === null ? null : ReportText::tr($note), 'truncated' => $truncated];
     }
 
     /** Kolom dibentuk dari isi respons (untuk endpoint yang skemanya belum dipastikan). */
@@ -546,7 +549,7 @@ class McEasyReportService
                 $responses = Http::pool(fn (Pool $pool) => array_map(fn ($p) => $pool->as((string) $p)->withToken((string) ($c['token'] ?? ''))->acceptJson()->timeout(40)->get($base.$path, $query($chunk[$p])), array_keys($chunk)));
             } catch (Throwable $e) {
                 Log::warning('McEasy laporan: gagal memanggil '.$path, ['exception' => $e->getMessage()]);
-                $errors[] = 'tidak ada jawaban dari McEasy';
+                $errors[] = ReportText::tr('tidak ada jawaban dari McEasy');
 
                 continue;
             }
@@ -565,7 +568,7 @@ class McEasyReportService
 
     private function errorNote(array $errors): ?string
     {
-        return $errors === [] ? null : 'McEasy menolak sebagian permintaan: '.implode('; ', array_slice($errors, 0, 3));
+        return $errors === [] ? null : ReportText::tr('McEasy menolak sebagian permintaan: ').implode('; ', array_slice($errors, 0, 3));
     }
 
     private function wib(mixed $v, string $format = 'd/m/Y H:i'): string
@@ -577,7 +580,7 @@ class McEasyReportService
     {
         $s = (int) max(0, $seconds);
 
-        return sprintf('%d j %02d m', intdiv($s, 3600), intdiv($s % 3600, 60));
+        return sprintf(ReportText::english() ? '%d h %02d m' : '%d j %02d m', intdiv($s, 3600), intdiv($s % 3600, 60));
     }
 
     /** Detik dari angka atau "HH:MM:SS". */

@@ -88,13 +88,13 @@
         { title: t('nav.fleets'), icon: 'mdi-truck-outline', to: '/fleets', permission: 'fleet.view' },
         {
           title: t('nav.fleetMonitoring'),
-          icon: 'mdi-map-marker-radius-outline',
+          icon: 'mdi-broadcast',
           to: '/fleet-monitoring',
           permission: 'fleet-monitoring.view',
           badge: fleetPositions.staleDriverCount > 0 ? fleetPositions.staleDriverCount : null,
         },
         { title: t('nav.shipments'), icon: 'mdi-truck-delivery-outline', to: '/shipments', permission: 'shipment.view' },
-        { title: t('nav.logisticsDashboard'), icon: 'mdi-view-dashboard-variant-outline', to: '/dashboards', permission: 'dashboard.view' },
+        { title: t('nav.logisticsDashboard'), icon: 'mdi-radar', to: '/dashboards', permission: 'dashboard.view' },
         { title: t('nav.vehicleReports'), icon: 'mdi-file-chart-outline', to: '/vehicle-reports', permission: 'dashboard.view' },
         { title: t('nav.driverScoring'), icon: 'mdi-podium', to: '/driver-scoring', permission: 'driver-score.view' },
         { title: t('nav.podAccounts'), icon: 'mdi-account-key-outline', to: '/pod-accounts', permission: 'pod-account.view' },
@@ -105,7 +105,7 @@
     {
       collapsible: 'track-vision',
       title: t('nav.groupTrackVision'),
-      icon: 'mdi-radar',
+      icon: 'mdi-cctv',
       items: [
         { title: t('nav.tripHistory'), icon: 'mdi-map-marker-path', to: '/trip-history', permission: 'dashboard.view' },
         { title: t('nav.videoHistory'), icon: 'mdi-history', to: '/video-history', permission: 'camera.live' },

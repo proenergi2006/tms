@@ -319,7 +319,7 @@ class McEasyDashboardService
             $start = $base->copy()->subMonths($back)->startOfMonth();
             $end = $start->copy()->endOfMonth()->min(now(self::TZ));
             $trips = $start->gt(now(self::TZ)) ? [] : $this->trips($ids, $start, $end);
-            $agg = ['month' => $start->format('Y-m'), 'label' => $start->locale('id')->translatedFormat('F Y'), 'distance_km' => 0.0, 'trips' => 0, 'moving_seconds' => 0, 'stop_seconds' => 0, 'engine_seconds' => 0, 'idle_seconds' => 0, 'max_speed' => 0.0, 'active_units' => 0];
+            $agg = ['month' => $start->format('Y-m'), 'label' => $start->locale(ReportText::english() ? 'en' : 'id')->translatedFormat('F Y'), 'distance_km' => 0.0, 'trips' => 0, 'moving_seconds' => 0, 'stop_seconds' => 0, 'engine_seconds' => 0, 'idle_seconds' => 0, 'max_speed' => 0.0, 'active_units' => 0];
             foreach ($units as $plate => $u) {
                 $t = $trips[$u['vehicle_id']] ?? null;
                 if (! $t) {
@@ -355,9 +355,9 @@ class McEasyDashboardService
             ->whereIn('plate', array_keys($units))->selectRaw('type, count(*) as total')->groupBy('type')->pluck('total', 'type');
         $violations = [
             ['key' => 'overspeed', 'label' => 'Overspeed', 'total' => (int) (($alerts['overspeed'] ?? 0) + ($alerts['speeding'] ?? 0))],
-            ['key' => 'harsh_acceleration', 'label' => 'Akselerasi Mendadak', 'total' => (int) ($alerts['harsh_acceleration'] ?? 0)],
-            ['key' => 'harsh_braking', 'label' => 'Pengereman Mendadak', 'total' => (int) ($alerts['harsh_braking'] ?? 0)],
-            ['key' => 'harsh_cornering', 'label' => 'Belok Tajam', 'total' => (int) ($alerts['harsh_cornering'] ?? 0)],
+            ['key' => 'harsh_acceleration', 'label' => ReportText::tr('Akselerasi Mendadak'), 'total' => (int) ($alerts['harsh_acceleration'] ?? 0)],
+            ['key' => 'harsh_braking', 'label' => ReportText::tr('Pengereman Mendadak'), 'total' => (int) ($alerts['harsh_braking'] ?? 0)],
+            ['key' => 'harsh_cornering', 'label' => ReportText::tr('Belok Tajam'), 'total' => (int) ($alerts['harsh_cornering'] ?? 0)],
         ];
 
         return ['available' => true, 'month' => $current, 'units_count' => count($units), 'fuel_standard' => ['kml' => $kml, 'price' => $price, 'cost_per_km' => round($price / $kml, 2)], 'months' => $months, 'top_distance' => $top, 'violations' => $violations];
@@ -432,7 +432,7 @@ class McEasyDashboardService
             $end = $start->copy()->endOfMonth()->min(now(self::TZ));
             $mt = $start->gt(now(self::TZ)) ? [] : $this->trips($ids, $start, $end);
             $ml = $between($start, $end)->groupBy(fn ($l) => $l->fleet->plate_number);
-            $m = ['month' => $start->format('Y-m'), 'label' => $start->locale('id')->translatedFormat('M Y'), 'distance_km' => 0.0, 'actual' => null, 'kml' => null, 'vehicles' => 0, 'inefficient' => 0];
+            $m = ['month' => $start->format('Y-m'), 'label' => $start->locale(ReportText::english() ? 'en' : 'id')->translatedFormat('M Y'), 'distance_km' => 0.0, 'actual' => null, 'kml' => null, 'vehicles' => 0, 'inefficient' => 0];
             $loggedKm = 0.0;
             foreach ($units as $plate => $u) {
                 $km = (float) ($mt[$u['vehicle_id']]['distance_km'] ?? 0);

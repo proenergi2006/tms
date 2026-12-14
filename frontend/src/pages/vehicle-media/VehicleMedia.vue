@@ -1,10 +1,12 @@
 <script setup>
   import { computed, onMounted, ref, watch } from 'vue'
+  import { useI18n } from 'vue-i18n'
   import { logisticsApi } from '@/api/logistics'
   import { formatDateTime } from '@/utils/format'
 
   // Galeri video/foto kejadian dari alert kendaraan. McEasy tidak menyediakan API daftar "Vehicle Media",
   // jadi yang tampil di sini hanya media yang menempel pada alert.
+  const { t } = useI18n()
   const items = ref([])
   const plates = ref([])
   const types = ref([])
@@ -35,7 +37,7 @@
       lastPage.value = data.meta.last_page
     } catch (error_) {
       const status = error_.response?.status
-      error.value = error_.response?.data?.message ?? `Media tidak bisa dimuat${status ? ` (HTTP ${status})` : ''}.`
+      error.value = error_.response?.data?.message ?? `${t('vehicleMedia.loadFailed')}${status ? ` (HTTP ${status})` : ''}`
     } finally {
       loading.value = false
     }
@@ -93,8 +95,8 @@
     if (!m.address) addressQueue(() => fetchAddress(m.id))
   }
   function thumbFailed (id) {
-    const t = thumbs.value[id]
-    thumbs.value[id] = t.photo ? { video: t.video } : { failed: true }
+    const th = thumbs.value[id]
+    thumbs.value[id] = th.photo ? { video: th.video } : { failed: true }
   }
   const street = m => addresses.value[m.id] || m.address || m.geofence || ''
 
@@ -122,12 +124,12 @@
     if (!m) return []
 
     return [
-      ['Tanggal tersimpan', formatDateTime(m.occurred_at)],
-      ['Lokasi kendaraan', addresses.value[m.id] || m.address || coords(m) || '-'],
-      ['Geofence', m.geofence || '-'],
-      ['Pengemudi', m.driver_name || '-'],
-      ['Jenis kendaraan', m.vehicle_type || '-'],
-      ['Kamera', m.channel ? `Kamera ${m.channel}` : '-'],
+      [t('vehicleMedia.savedAt'), formatDateTime(m.occurred_at)],
+      [t('vehicleMedia.location'), addresses.value[m.id] || m.address || coords(m) || '-'],
+      [t('vehicleMedia.geofence'), m.geofence || '-'],
+      [t('vehicleMedia.driver'), m.driver_name || '-'],
+      [t('vehicleMedia.vehicleType'), m.vehicle_type || '-'],
+      [t('vehicleMedia.cameraLabel'), m.channel ? t('vehicleMedia.camera', { n: m.channel }) : '-'],
     ]
   })
 </script>
@@ -135,7 +137,7 @@
 <template>
   <div>
     <div class="d-flex align-center flex-wrap ga-2 mb-1">
-      <h1 class="text-h5 font-weight-bold">Media Kendaraan</h1>
+      <h1 class="text-h5 font-weight-bold">{{ t('vehicleMedia.title') }}</h1>
       <v-spacer />
 
       <v-btn
@@ -145,10 +147,10 @@
         rel="noopener"
         target="_blank"
         variant="tonal"
-      >Buka di McEasy</v-btn>
+      >{{ t('vehicleMedia.openMcEasy') }}</v-btn>
     </div>
 
-    <div class="text-body-2 text-medium-emphasis mb-3">Video dan foto dari kejadian (alert) kendaraan. Media yang diambil manual di McEasy hanya bisa dilihat di aplikasi McEasy.</div>
+    <div class="text-body-2 text-medium-emphasis mb-3">{{ t('vehicleMedia.subtitle') }}</div>
 
     <div class="d-flex flex-wrap ga-2 mb-3">
       <v-select
@@ -157,7 +159,7 @@
         density="compact"
         hide-details
         :items="plates"
-        label="Unit"
+        :label="t('vehicleMedia.unit')"
         max-width="220"
         min-width="180"
       />
@@ -168,7 +170,7 @@
         density="compact"
         hide-details
         :items="types"
-        label="Jenis kejadian"
+        :label="t('vehicleMedia.eventType')"
         max-width="300"
         min-width="220"
       />
@@ -178,7 +180,7 @@
         clearable
         density="compact"
         hide-details
-        label="Dari"
+        :label="t('vehicleMedia.from')"
         style="max-width: 200px"
         type="date"
       />
@@ -188,7 +190,7 @@
         clearable
         density="compact"
         hide-details
-        label="Sampai"
+        :label="t('vehicleMedia.to')"
         style="max-width: 200px"
         type="date"
       />
@@ -197,7 +199,7 @@
     <v-alert v-if="error" class="mb-3" type="warning" variant="tonal">{{ error }}</v-alert>
     <v-progress-linear v-if="loading" class="mb-2" indeterminate />
 
-    <div v-if="!loading && items.length === 0" class="text-medium-emphasis pa-6">Belum ada media pada filter ini.</div>
+    <div v-if="!loading && items.length === 0" class="text-medium-emphasis pa-6">{{ t('vehicleMedia.empty') }}</div>
 
     <v-row dense>
       <v-col
@@ -229,7 +231,7 @@
               color="black"
               size="small"
               variant="flat"
-            >Kamera {{ m.channel }}</v-chip>
+            >{{ t('vehicleMedia.camera', { n: m.channel }) }}</v-chip>
           </div>
 
           <v-card-text class="flex-grow-1">
@@ -244,8 +246,8 @@
           </v-card-text>
 
           <v-card-actions class="flex-wrap">
-            <v-btn size="small" variant="tonal" @click="openDetail(m)">Detail</v-btn>
-            <v-btn size="small" :to="{ path: '/video-history', query: { plate: m.plate, at: m.occurred_at } }" variant="text">Riwayat video</v-btn>
+            <v-btn size="small" variant="tonal" @click="openDetail(m)">{{ t('vehicleMedia.detail') }}</v-btn>
+            <v-btn size="small" :to="{ path: '/video-history', query: { plate: m.plate, at: m.occurred_at } }" variant="text">{{ t('vehicleMedia.videoHistory') }}</v-btn>
           </v-card-actions>
         </v-card>
       </v-col>
@@ -255,7 +257,7 @@
       <v-pagination v-model="page" :length="lastPage" :total-visible="7" />
     </div>
 
-    <div v-if="total > 0" class="text-caption text-medium-emphasis text-center mt-1">{{ total }} kejadian bermedia</div>
+    <div v-if="total > 0" class="text-caption text-medium-emphasis text-center mt-1">{{ t('vehicleMedia.total', { n: total }) }}</div>
 
     <v-dialog v-model="detail.show" max-width="1000">
       <v-card v-if="detail.item">
@@ -276,15 +278,15 @@
                 mandatory
                 variant="outlined"
               >
-                <v-btn value="video">Video</v-btn>
-                <v-btn value="photo">Foto</v-btn>
+                <v-btn value="video">{{ t('vehicleMedia.video') }}</v-btn>
+                <v-btn value="photo">{{ t('vehicleMedia.photo') }}</v-btn>
               </v-btn-toggle>
 
               <v-progress-linear v-if="detail.loading" indeterminate />
 
               <template v-else>
                 <v-alert v-if="detail.failed" type="warning" variant="tonal">
-                  Media tidak bisa ditampilkan (tidak tersedia lagi di McEasy atau formatnya tidak didukung browser).
+                  {{ t('vehicleMedia.mediaFailed') }}
                   <v-btn
                     v-if="detail.view === 'video' && detail.video"
                     class="ml-2"
@@ -293,7 +295,7 @@
                     size="small"
                     target="_blank"
                     variant="text"
-                  >Buka di tab baru</v-btn>
+                  >{{ t('vehicleMedia.newTab') }}</v-btn>
                 </v-alert>
 
                 <video
@@ -317,7 +319,7 @@
             </v-col>
 
             <v-col cols="12" md="4">
-              <div class="text-subtitle-1 font-weight-bold mb-2">Informasi</div>
+              <div class="text-subtitle-1 font-weight-bold mb-2">{{ t('vehicleMedia.info') }}</div>
 
               <div v-for="[label, value] in detailRows" :key="label" class="mb-3">
                 <div class="text-caption text-medium-emphasis">{{ label }}</div>
@@ -332,7 +334,7 @@
                 size="small"
                 target="_blank"
                 variant="tonal"
-              >Lihat di peta</v-btn>
+              >{{ t('vehicleMedia.viewOnMap') }}</v-btn>
             </v-col>
           </v-row>
         </v-card-text>

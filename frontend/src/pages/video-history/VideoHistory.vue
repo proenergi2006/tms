@@ -1,10 +1,12 @@
 <script setup>
   import { computed, onMounted, ref } from 'vue'
+  import { useI18n } from 'vue-i18n'
   import { useRoute } from 'vue-router'
   import { logisticsApi } from '@/api/logistics'
 
   // Riwayat video: rekaman yang tersimpan di kartu SD unit, diputar lewat halaman Trackvision McEasy.
   // Alamatnya dibuat server (token tidak disimpan di halaman ini) dan setiap pemakaian tercatat.
+  const { t } = useI18n()
   const route = useRoute()
   const cameras = ref([])
   const plate = ref(null)
@@ -37,10 +39,10 @@
       url.value = data.data.url
       webUrl.value = data.data.web_url
       if (!url.value) {
-        message.value = data.data.reason === 'no_device' ? 'Unit ini belum terdaftar kameranya.' : 'Alamat riwayat video belum diatur di server.'
+        message.value = data.data.reason === 'no_device' ? t('videoHistory.noDevice') : t('videoHistory.noUrl')
       }
     } catch (error) {
-      message.value = error.response?.data?.message ?? error.response?.data?.errors?.end?.[0] ?? 'Riwayat video tidak bisa dimuat.'
+      message.value = error.response?.data?.message ?? error.response?.data?.errors?.end?.[0] ?? t('videoHistory.loadFailed')
     } finally {
       loading.value = false
     }
@@ -69,8 +71,8 @@
 
 <template>
   <div>
-    <h2 class="text-h5 mb-1">Riwayat Video</h2>
-    <p class="text-medium-emphasis mb-4">Rekaman di kartu SD kendaraan. Pilih unit, channel, dan rentang waktu (maksimal 6 jam).</p>
+    <h2 class="text-h5 mb-1">{{ t('videoHistory.title') }}</h2>
+    <p class="text-medium-emphasis mb-4">{{ t('videoHistory.subtitle') }}</p>
 
     <v-card class="pa-4 mb-4">
       <v-row dense>
@@ -79,7 +81,7 @@
             v-model="plate"
             hide-details
             :items="plates"
-            label="Unit"
+            :label="t('videoHistory.unit')"
           />
         </v-col>
 
@@ -88,7 +90,7 @@
             v-model="channel"
             hide-details
             :items="channels"
-            label="Channel"
+            :label="t('videoHistory.channel')"
           />
         </v-col>
 
@@ -96,7 +98,7 @@
           <v-text-field
             v-model="start"
             hide-details
-            label="Mulai"
+            :label="t('videoHistory.start')"
             type="datetime-local"
           />
         </v-col>
@@ -105,7 +107,7 @@
           <v-text-field
             v-model="end"
             hide-details
-            label="Selesai"
+            :label="t('videoHistory.end')"
             type="datetime-local"
           />
         </v-col>
@@ -118,7 +120,7 @@
             :loading="loading"
             prepend-icon="mdi-play"
             @click="show"
-          >Tampilkan</v-btn>
+          >{{ t('videoHistory.show') }}</v-btn>
         </v-col>
       </v-row>
 
@@ -128,7 +130,7 @@
         density="compact"
         type="warning"
         variant="tonal"
-      >Kamera unit ini sedang offline. Rekaman di kartu SD biasanya baru bisa diambil saat alat online.</v-alert>
+      >{{ t('videoHistory.offline') }}</v-alert>
     </v-card>
 
     <v-alert
@@ -144,8 +146,8 @@
       type="info"
       variant="tonal"
     >
-      Rekaman juga bisa dibuka langsung di McEasy (perlu login akun McEasy). Pilih
-      <b>{{ plate }}</b>, channel <b>{{ channel }}</b>, waktu <b>{{ start.replace('T', ' ') }}</b> sampai <b>{{ end.replace('T', ' ') }}</b>
+      {{ t('videoHistory.mceasyHint') }}
+      <b>{{ plate }}</b>, {{ t('videoHistory.channel').toLowerCase() }} <b>{{ channel }}</b>, {{ t('videoHistory.time') }} <b>{{ start.replace('T', ' ') }}</b> {{ t('videoHistory.until') }} <b>{{ end.replace('T', ' ') }}</b>
       .
       <div class="mt-2">
         <v-btn
@@ -154,7 +156,7 @@
           prepend-icon="mdi-open-in-new"
           rel="noopener"
           target="_blank"
-        >Buka di McEasy</v-btn>
+        >{{ t('videoHistory.open') }}</v-btn>
       </div>
     </v-alert>
 
@@ -163,7 +165,7 @@
       allow="autoplay; fullscreen"
       class="vh-frame"
       :src="url"
-      title="Riwayat video"
+      :title="t('videoHistory.frameTitle')"
     />
   </div>
 </template>

@@ -132,4 +132,29 @@ class McEasyReportTest extends TestCase
         $this->assertCount(1, $fuel['rows']);
         $this->assertSame('40,00 L', $fuel['summary'][0]['value']);
     }
+
+    public function test_reports_are_translated_when_accept_language_is_english(): void
+    {
+        $branch = \App\Modules\MasterData\Models\Branch::create(['code' => 'ENG', 'name' => 'Cabang EN']);
+        \App\Modules\Fleet\Models\Fleet::create(['plate_number' => 'B 8 ENG', 'fleet_type' => 'tangki', 'branch_id' => $branch->id, 'status' => 'aktif', 'service_interval_months' => 3, 'last_service_at' => now()->subMonths(5)->toDateString()]);
+
+        $catalog = collect(app(McEasyReportService::class)->catalog());
+        $this->assertSame('Pengiriman', $catalog->first()['group']);
+
+        request()->headers->set('X-App-Locale', 'en');
+        $en = collect(app(McEasyReportService::class)->catalog());
+        $this->assertSame('Delivery', $en->first()['group']);
+        $this->assertSame('Vehicle Trip History', $en->firstWhere('key', 'riwayat-perjalanan')['title']);
+        $this->assertSame([], $en->filter(fn ($r) => $r['desc'] === (McEasyReportService::CATALOG[$r['key']]['desc'])) ->pluck('key')->all(), 'Ada deskripsi yang belum diterjemahkan.');
+        $this->assertSame([], $en->filter(fn ($r) => $r['title'] === McEasyReportService::CATALOG[$r['key']]['title'] && ! in_array($r['title'], ['GPS Offline', 'Power Take Off (PTO)'], true))->pluck('key')->all(), 'Ada judul yang belum diterjemahkan.');
+        $this->assertSame([], $en->filter(fn ($r) => isset(McEasyReportService::CATALOG[$r['key']]['note']) && $r['note'] === McEasyReportService::CATALOG[$r['key']]['note'])->pluck('key')->all(), 'Ada catatan yang belum diterjemahkan.');
+
+        $service = $this->report('penjadwalan-servis', 'B 8 ENG');
+        $this->assertSame('Plate', $service['columns'][0]['label']);
+        $this->assertStringStartsWith('Service needed', $service['rows'][0]['status']);
+        $this->assertSame('Service needed', $service['summary'][0]['label'] ?? 'Service needed');
+
+        $na = $this->report('riwayat-temperatur');
+        $this->assertStringContainsString('not provided by the McEasy API', (string) $na['note']);
+    }
 }
