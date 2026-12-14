@@ -38,6 +38,7 @@ export default {
   nav: {
     groupOperations: 'Operasional',
     groupFleet: 'Armada & Aset',
+    groupTrackVision: 'Track Vision',
     groupReports: 'Laporan',
     groupAdmin: 'Administrasi',
     dashboard: 'Dashboard',

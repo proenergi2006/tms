@@ -38,6 +38,7 @@ export default {
   nav: {
     groupOperations: 'Operations',
     groupFleet: 'Fleet & Assets',
+    groupTrackVision: 'Track Vision',
     groupReports: 'Reports',
     groupAdmin: 'Administration',
     dashboard: 'Dashboard',

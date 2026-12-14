@@ -95,14 +95,19 @@
         },
         { title: t('nav.shipments'), icon: 'mdi-truck-delivery-outline', to: '/shipments', permission: 'shipment.view' },
         { title: t('nav.logisticsDashboard'), icon: 'mdi-view-dashboard-variant-outline', to: '/dashboards', permission: 'dashboard.view' },
-        { title: t('nav.tripHistory'), icon: 'mdi-map-marker-path', to: '/trip-history', permission: 'dashboard.view' },
-        { title: t('nav.videoHistory'), icon: 'mdi-history', to: '/video-history', permission: 'camera.live' },
-        { title: t('nav.vehicleMedia'), icon: 'mdi-image-multiple-outline', to: '/vehicle-media', permission: 'camera.live' },
         { title: t('nav.vehicleReports'), icon: 'mdi-file-chart-outline', to: '/vehicle-reports', permission: 'dashboard.view' },
         { title: t('nav.driverScoring'), icon: 'mdi-podium', to: '/driver-scoring', permission: 'driver-score.view' },
         { title: t('nav.podAccounts'), icon: 'mdi-account-key-outline', to: '/pod-accounts', permission: 'pod-account.view' },
         { title: t('nav.masterData'), icon: 'mdi-database-outline', to: '/master-data', permission: 'master-data.view' },
         { title: t('nav.assets'), icon: 'mdi-desktop-classic', to: '/assets', permission: 'asset.view' },
+      ],
+    },
+    {
+      heading: t('nav.groupTrackVision'),
+      items: [
+        { title: t('nav.tripHistory'), icon: 'mdi-map-marker-path', to: '/trip-history', permission: 'dashboard.view' },
+        { title: t('nav.videoHistory'), icon: 'mdi-history', to: '/video-history', permission: 'camera.live' },
+        { title: t('nav.vehicleMedia'), icon: 'mdi-image-multiple-outline', to: '/vehicle-media', permission: 'camera.live' },
       ],
     },
     {
