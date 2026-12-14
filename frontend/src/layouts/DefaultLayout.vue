@@ -1,7 +1,7 @@
 <script setup>
-  import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+  import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
   import { useI18n } from 'vue-i18n'
-  import { useRouter } from 'vue-router'
+  import { useRoute, useRouter } from 'vue-router'
   import tmsIcon from '@/assets/tms-icon.png'
   import AppFooter from '@/components/AppFooter.vue'
   import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
@@ -103,7 +103,9 @@
       ],
     },
     {
-      heading: t('nav.groupTrackVision'),
+      collapsible: 'track-vision',
+      title: t('nav.groupTrackVision'),
+      icon: 'mdi-radar',
       items: [
         { title: t('nav.tripHistory'), icon: 'mdi-map-marker-path', to: '/trip-history', permission: 'dashboard.view' },
         { title: t('nav.videoHistory'), icon: 'mdi-history', to: '/video-history', permission: 'camera.live' },
@@ -149,6 +151,14 @@
     .filter(group => group.items.length > 0))
 
   const drawer = ref(true)
+
+  // Kelompok yang bisa dibuka-tutup (Track Vision): terbuka otomatis bila halaman aktif ada di dalamnya.
+  const route = useRoute()
+  const opened = ref([])
+  const trackVisionPaths = ['/trip-history', '/video-history', '/vehicle-media']
+  watch(() => route.path, path => {
+    if (trackVisionPaths.some(p => path.startsWith(p)) && !opened.value.includes('track-vision')) opened.value = [...opened.value, 'track-vision']
+  }, { immediate: true })
 </script>
 
 <template>
@@ -164,21 +174,37 @@
 
       <v-divider />
 
-      <v-list color="primary" density="compact" nav>
+      <v-list v-model:opened="opened" color="primary" density="compact" nav>
         <template v-for="(group, index) in visibleMenuGroups" :key="index">
+          <v-list-group v-if="group.collapsible" :value="group.collapsible">
+            <template #activator="{ props }">
+              <v-list-item v-bind="props" :prepend-icon="group.icon" :title="group.title" />
+            </template>
+
+            <v-list-item
+              v-for="item in group.items"
+              :key="item.to"
+              :prepend-icon="item.icon"
+              :title="item.title"
+              :to="item.to"
+            />
+          </v-list-group>
+
           <v-list-subheader v-if="group.heading">{{ group.heading }}</v-list-subheader>
 
-          <v-list-item
-            v-for="item in group.items"
-            :key="item.to"
-            :prepend-icon="item.icon"
-            :title="item.title"
-            :to="item.to"
-          >
-            <template v-if="item.badge" #append>
-              <v-chip color="error" size="x-small">{{ item.badge }}</v-chip>
-            </template>
-          </v-list-item>
+          <template v-if="!group.collapsible">
+            <v-list-item
+              v-for="item in group.items"
+              :key="item.to"
+              :prepend-icon="item.icon"
+              :title="item.title"
+              :to="item.to"
+            >
+              <template v-if="item.badge" #append>
+                <v-chip color="error" size="x-small">{{ item.badge }}</v-chip>
+              </template>
+            </v-list-item>
+          </template>
         </template>
       </v-list>
     </v-navigation-drawer>
