@@ -18,6 +18,10 @@ class RequestResource extends JsonResource
             'priority' => $this->priority,
             'fleet_id' => $this->fleet_id,
             'fleet' => new FleetResource($this->whenLoaded('fleet')),
+            // Cabang pengajuan: dari armada terkait, atau cabang pengaju bila
+            // tidak terikat armada (sama dengan aturan filter di index()).
+            'branch_name' => $this->whenLoaded('fleet', fn () => $this->fleet?->branch?->name
+                ?? ($this->relationLoaded('requestedBy') ? $this->requestedBy?->branch?->name : null)),
             'tar_no' => $this->tar_no,
             'diagnosis' => $this->diagnosis,
             'failure_category' => $this->failure_category,

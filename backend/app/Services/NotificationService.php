@@ -23,6 +23,12 @@ use Throwable;
 class NotificationService
 {
     /**
+     * Tipe notifikasi yang TIDAK dikirim lewat email (in-app tetap jalan).
+     * Ditutup sementara atas permintaan; hapus dari daftar untuk mengaktifkan lagi.
+     */
+    private const EMAIL_MUTED_TYPES = ['inspection_due'];
+
+    /**
      * Kirim notifikasi ke seluruh user dengan role tertentu. Bila $branchId
      * diberikan, diutamakan user pada cabang tsb — SEMUA role approval
      * (fleet_operations, kepala_pool, dst) branch-scoped seragam sekarang,
@@ -78,7 +84,9 @@ class NotificationService
             'is_read' => false,
         ]);
 
-        $this->sendEmail($user, $message);
+        if (! in_array($type, self::EMAIL_MUTED_TYPES, true)) {
+            $this->sendEmail($user, $message);
+        }
     }
 
     /**

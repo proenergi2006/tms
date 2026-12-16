@@ -41,6 +41,7 @@
     { title: t('requests.type'), key: 'type' },
     { title: t('requests.priority'), key: 'priority' },
     { title: t('requests.fleet'), key: 'fleet' },
+    { title: t('common.branch'), key: 'branch_name', sortable: false },
     { title: t('common.status'), key: 'status' },
     { title: t('common.date'), key: 'created_at' },
     { title: '', key: 'actions', sortable: false, align: 'end' },
@@ -177,6 +178,10 @@
 
         <template #item.fleet="{ item }">
           {{ item.fleet?.plate_number ?? '-' }}
+        </template>
+
+        <template #item.branch_name="{ item }">
+          {{ item.branch_name ?? '-' }}
         </template>
 
         <template #item.priority="{ item }">

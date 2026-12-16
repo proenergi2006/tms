@@ -22,7 +22,7 @@ class RequestController extends Controller
     public function index(Request $httpRequest)
     {
         $query = RequestModel::query()
-            ->with(['fleet', 'requestedBy', 'workOrder.approvalStep'])
+            ->with(['fleet.branch', 'requestedBy.branch', 'workOrder.approvalStep'])
             ->when($httpRequest->filled('status'), fn ($q) => $q->where('status', $httpRequest->query('status')))
             ->when($httpRequest->filled('fleet_id'), fn ($q) => $q->where('fleet_id', $httpRequest->query('fleet_id')))
             ->when($httpRequest->filled('type'), fn ($q) => $q->where('type', $httpRequest->query('type')))
@@ -51,7 +51,7 @@ class RequestController extends Controller
     public function mine(Request $httpRequest)
     {
         $requests = RequestModel::query()
-            ->with(['fleet', 'workOrder.approvalStep'])
+            ->with(['fleet.branch', 'requestedBy.branch', 'workOrder.approvalStep'])
             ->where('requested_by', $httpRequest->user()->id)
             ->latest()
             ->paginate($httpRequest->integer('per_page', 15));
