@@ -52,6 +52,7 @@ export default {
     videoHistory: 'Riwayat Video',
     vehicleMedia: 'Media Kendaraan',
     vehicleReports: 'Laporan Kendaraan',
+    mceasyNotifications: 'Notifikasi McEasy',
     tripHistory: 'Riwayat Perjalanan',
     podAccounts: 'Akun POD',
     masterData: 'Master Data',
@@ -1347,6 +1348,11 @@ export default {
     verifying: 'Memverifikasi akses SSO...',
     missingToken: 'Token SSO tidak ditemukan pada link.',
     failed: 'Login SSO gagal diproses.',
+  },
+  mcNotif: {
+    title: 'Notifikasi McEasy', subtitle: 'Seluruh notifikasi alert dari API McEasy apa adanya. {total} kode alert, {mapped} di antaranya sudah masuk alert dan penilaian driver TMS.',
+    from: 'Dari', to: 'Sampai', plate: 'Plat', code: 'Jenis alert', time: 'Waktu', alert: 'Alert', driver: 'Driver', value: 'Aktual / batas', location: 'Lokasi', media: 'Media', tms: 'Di TMS',
+    mapped: 'Masuk alert', notMapped: 'Belum dipetakan', empty: 'Tidak ada notifikasi di rentang ini.', loadFailed: 'Notifikasi McEasy tidak bisa dimuat.',
   },
   tripHistory: {
     title: 'Riwayat Perjalanan', subtitle: 'Jalur unit dari GPS McEasy. Pilih unit dan rentang waktu (maksimal 48 jam).',

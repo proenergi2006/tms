@@ -95,6 +95,7 @@
         },
         { title: t('nav.shipments'), icon: 'mdi-truck-delivery-outline', to: '/shipments', permission: 'shipment.view' },
         { title: t('nav.logisticsDashboard'), icon: 'mdi-radar', to: '/dashboards', permission: 'dashboard.view' },
+        { title: t('nav.mceasyNotifications'), icon: 'mdi-bell-ring-outline', to: '/mceasy-notifications', permission: 'dashboard.view' },
         { title: t('nav.vehicleReports'), icon: 'mdi-file-chart-outline', to: '/vehicle-reports', permission: 'dashboard.view' },
         { title: t('nav.driverScoring'), icon: 'mdi-podium', to: '/driver-scoring', permission: 'driver-score.view' },
         { title: t('nav.podAccounts'), icon: 'mdi-account-key-outline', to: '/pod-accounts', permission: 'pod-account.view' },

@@ -23,6 +23,7 @@ import Index from '@/pages/index.vue'
 import IntegrationChecklist from '@/pages/integration-checklist/IntegrationChecklist.vue'
 import Login from '@/pages/login.vue'
 import MasterDataHub from '@/pages/master-data/MasterDataHub.vue'
+import McEasyNotifications from '@/pages/mceasy-notifications/McEasyNotifications.vue'
 import NotificationsList from '@/pages/notifications/NotificationsList.vue'
 import PodAccounts from '@/pages/pod-accounts/PodAccounts.vue'
 import RbacManagement from '@/pages/rbac/RbacManagement.vue'
@@ -89,6 +90,7 @@ const router = createRouter({
         { path: 'shipments', component: ShipmentsList },
         { path: 'video-history', component: VideoHistory },
         { path: 'vehicle-media', component: VehicleMedia },
+        { path: 'mceasy-notifications', component: McEasyNotifications },
         { path: 'vehicle-reports', component: VehicleReports },
         { path: 'trip-history', component: TripHistory },
         { path: 'shipments/:id', component: ShipmentDetail, props: true },

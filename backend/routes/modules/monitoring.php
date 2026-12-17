@@ -25,6 +25,7 @@ Route::middleware('permission:dashboard.view')->group(function () {
     Route::get('monitoring/mceasy/overview', [MonitoringController::class, 'mceasyOverview']);
     Route::get('monitoring/mceasy/summary', [MonitoringController::class, 'mceasySummary']);
     Route::get('monitoring/mceasy/fuel', [MonitoringController::class, 'mceasyFuel']);
+    Route::get('monitoring/mceasy/notifications', [MonitoringController::class, 'mceasyNotifications']);
     Route::get('monitoring/reports', [MonitoringController::class, 'reportCatalog']);
     Route::get('monitoring/reports/{key}', [MonitoringController::class, 'reportRun'])->where('key', '[a-z0-9-]+');
     Route::get('complaints', [ComplaintController::class, 'index']);

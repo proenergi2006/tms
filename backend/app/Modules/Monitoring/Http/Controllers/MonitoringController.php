@@ -95,6 +95,17 @@ class MonitoringController extends Controller
         return response()->json(['data' => ['reports' => $reports->catalog(), 'plates' => $reports->plates($request->user(), $branch), 'geofences' => $reports->geofences()]]);
     }
 
+    /** GET /monitoring/mceasy/notifications?from&to&plate&alert_code&page&per_page — semua notifikasi McEasy apa adanya. */
+    public function mceasyNotifications(Request $request, \App\Modules\Monitoring\Services\McEasyNotificationService $svc)
+    {
+        $d = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'], 'plate' => ['nullable', 'string', 'max:30'], 'alert_code' => ['nullable', 'integer'], 'page' => ['nullable', 'integer', 'min:1'], 'per_page' => ['nullable', 'integer', 'min:5', 'max:100']]);
+        $to = isset($d['to']) ? Carbon::parse($d['to'], 'Asia/Jakarta')->endOfDay() : now('Asia/Jakarta');
+        $from = isset($d['from']) ? Carbon::parse($d['from'], 'Asia/Jakarta')->startOfDay() : $to->copy()->subDays(1)->startOfDay();
+        abort_if($from->diffInDays($to) > 31, 422, \App\Modules\Monitoring\Services\ReportText::tr('Rentang maksimal 31 hari.'));
+
+        return response()->json(['data' => $svc->list($request->user(), $request->filled('branch_id') ? (int) $request->query('branch_id') : null, $from, $to, $d['plate'] ?? null, isset($d['alert_code']) ? (int) $d['alert_code'] : null, (int) ($d['page'] ?? 1), (int) ($d['per_page'] ?? 25))]);
+    }
+
     /** GET /monitoring/reports/{key}?from&to&plate&geofence_id[&format=csv] */
     public function reportRun(Request $request, string $key, \App\Modules\Monitoring\Services\McEasyReportService $reports)
     {

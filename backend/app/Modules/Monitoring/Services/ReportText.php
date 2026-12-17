@@ -105,6 +105,7 @@ class ReportText
         'Berjalan' => 'Moving', 'Diam (mesin hidup)' => 'Idle (engine on)', 'Parkir' => 'Parked', 'Offline' => 'Offline', 'Hidup' => 'On', 'Mati' => 'Off', 'Tidak diketahui' => 'Unknown',
         'Aman' => 'OK', 'Jadwal belum diatur' => 'Schedule not set', 'Boros' => 'Overuse', 'Hemat' => 'Saving', 'Tidak' => 'No',
         'Akselerasi Mendadak' => 'Harsh Acceleration', 'Pengereman Mendadak' => 'Harsh Braking', 'Belok Tajam' => 'Sharp Cornering', 'Rentang maksimal 62 hari.' => 'Maximum range is 62 days.',
+        'Rentang maksimal 31 hari.' => 'Maximum range is 31 days.', 'McEasy belum dikonfigurasi.' => 'McEasy is not configured.', 'Tidak ada unit yang boleh dilihat.' => 'No units available to you.', 'McEasy menolak permintaan' => 'McEasy rejected the request', 'Gagal menghubungi McEasy.' => 'Could not reach McEasy.', 'Filter kode hanya memindai data terbaru; persempit rentang tanggal.' => 'The code filter only scans the most recent data; narrow the date range.',
         'km' => 'km', 'jam mesin' => 'engine hours', ' bln' => ' mo', ' jam' => ' h', 'waktu' => 'time',
     ];
 }

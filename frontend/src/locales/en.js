@@ -52,6 +52,7 @@ export default {
     videoHistory: 'Video History',
     vehicleMedia: 'Vehicle Media',
     vehicleReports: 'Vehicle Reports',
+    mceasyNotifications: 'McEasy Notifications',
     tripHistory: 'Trip History',
     podAccounts: 'POD Accounts',
     masterData: 'Master Data',
@@ -1347,6 +1348,11 @@ export default {
     verifying: 'Verifying SSO access...',
     missingToken: 'SSO token not found in the link.',
     failed: 'SSO login failed to process.',
+  },
+  mcNotif: {
+    title: 'McEasy Notifications', subtitle: 'Every alert notification from the McEasy API as-is. {total} alert codes, {mapped} of them already feed TMS alerts and driver scoring.',
+    from: 'From', to: 'To', plate: 'Plate', code: 'Alert type', time: 'Time', alert: 'Alert', driver: 'Driver', value: 'Actual / limit', location: 'Location', media: 'Media', tms: 'In TMS',
+    mapped: 'In alerts', notMapped: 'Not mapped', empty: 'No notifications in this range.', loadFailed: 'Could not load McEasy notifications.',
   },
   tripHistory: {
     title: 'Trip History', subtitle: 'Unit route from McEasy GPS. Choose a unit and a time range (maximum 48 hours).',
