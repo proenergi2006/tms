@@ -25,6 +25,8 @@ Route::middleware('permission:dashboard.view')->group(function () {
     Route::get('monitoring/mceasy/overview', [MonitoringController::class, 'mceasyOverview']);
     Route::get('monitoring/mceasy/summary', [MonitoringController::class, 'mceasySummary']);
     Route::get('monitoring/mceasy/fuel', [MonitoringController::class, 'mceasyFuel']);
+    Route::get('monitoring/mceasy/geofences', [MonitoringController::class, 'mceasyGeofences']);
+    Route::get('monitoring/daily-summary', [MonitoringController::class, 'dailySummary']);
     Route::get('monitoring/mceasy/notifications', [MonitoringController::class, 'mceasyNotifications']);
     Route::get('monitoring/reports', [MonitoringController::class, 'reportCatalog']);
     Route::get('monitoring/reports/{key}', [MonitoringController::class, 'reportRun'])->where('key', '[a-z0-9-]+');
@@ -48,6 +50,7 @@ Route::middleware('permission:intercom.talk')->prefix('monitoring/intercom')->gr
 Route::middleware('permission:alert.handle')->group(function () {
     Route::post('alerts/{id}/acknowledge', [MonitoringController::class, 'acknowledge'])->whereNumber('id');
     Route::post('alerts/{id}/handle', [MonitoringController::class, 'handle'])->whereNumber('id');
+    Route::post('alerts/bulk-close', [MonitoringController::class, 'bulkClose']);
     Route::post('alerts/{id}/close', [MonitoringController::class, 'close'])->whereNumber('id');
 });
 

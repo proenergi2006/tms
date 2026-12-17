@@ -33,5 +33,13 @@ class EventCatalog
         'manhole_open' => ['manhole_open', 2, 'critical', 'Man hole dibuka di luar lokasi resmi'],
         'bottom_loading' => ['bottom_loading', 2, 'critical', 'Bottom loading di luar lokasi resmi'],
         'sos' => ['sos', 2, 'critical', 'Tombol SOS ditekan'],
+        // Alert perangkat/keselamatan dari katalog alert McEasy: hanya alert (tanpa skor driver; tipe tak dikenal diabaikan penilaian).
+        'gps_removal_high' => ['gps_removal_high', 2, 'critical', 'Kemungkinan tinggi GPS dicabut'],
+        'gps_removal_suspect' => ['gps_removal_suspect', 1, 'high', 'Potensi GPS dicabut'],
+        'device_low_power' => ['device_low_power', 1, 'high', 'Daya perangkat lemah / indikasi perusakan'],
+        'adas_human_detection' => ['adas_human_detection', 1, 'high', 'Pejalan kaki terdeteksi di depan (ADAS)'],
+        'engine_overheat' => ['engine_overheat', 1, 'high', 'Temperatur mesin tinggi'],
+        'shock' => ['shock', 1, 'medium', 'Guncangan/benturan terdeteksi'],
+        'geofence_long_stop' => ['geofence_long_stop', 1, 'medium', 'Berhenti terlalu lama di dalam geofence'],
     ];
 }

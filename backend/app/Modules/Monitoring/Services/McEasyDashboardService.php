@@ -389,7 +389,10 @@ class McEasyDashboardService
         $ids = array_values(array_filter(array_column($units, 'vehicle_id')));
         $kml = max(0.1, (float) ($this->config()['fuel_kml'] ?? 3));
         $price = (float) ($this->config()['fuel_price'] ?? 6800);
-        $std = fn (float $km) => round($km / $kml, 2);
+        // Standar km/L per jenis kendaraan (Pengaturan Monitoring); jenis tanpa standar memakai km/L bawaan.
+        $byType = (array) (app(SettingsService::class)->get('mceasy_fuel_kml_by_type') ?? []);
+        $kmlOf = fn (string $p) => max(0.1, (float) ($byType[$typeOf[$p] ?? ''] ?? $kml));
+        $std = fn (float $km, string $p) => round($km / $kmlOf($p), 2);
 
         $first = $to->copy()->startOfMonth()->subMonths(5);
         $logs = FuelLog::query()->with('fleet:id,plate_number')->whereDate('log_date', '>=', $first->toDateString())->whereDate('log_date', '<=', $to->toDateString())
@@ -408,10 +411,10 @@ class McEasyDashboardService
             $t = $trips[$u['vehicle_id']] ?? null;
             $km = (float) ($t['distance_km'] ?? 0);
             $actual = isset($inRange[$plate]) ? round((float) $inRange[$plate]->sum('liters'), 2) : null;
-            $rows[] = ['plate' => $plate, 'distance_km' => round($km, 2), 'drive_seconds' => (int) ($t['moving_seconds'] ?? 0), 'standard' => $std($km), 'actual' => $actual, 'diff' => $actual === null ? null : round($std($km) - $actual, 2)];
+            $rows[] = ['plate' => $plate, 'distance_km' => round($km, 2), 'drive_seconds' => (int) ($t['moving_seconds'] ?? 0), 'type' => $typeOf[$plate], 'kml' => $kmlOf($plate), 'standard' => $std($km, $plate), 'actual' => $actual, 'diff' => $actual === null ? null : round($std($km, $plate) - $actual, 2)];
             foreach ($t['daily'] ?? [] as $day => $v) {
                 if (isset($daily[$day])) {
-                    $daily[$day]['standard'] = round($daily[$day]['standard'] + $v['km'] / $kml, 2);
+                    $daily[$day]['standard'] = round($daily[$day]['standard'] + $v['km'] / $kmlOf($plate), 2);
                 }
             }
         }
@@ -437,16 +440,18 @@ class McEasyDashboardService
             foreach ($units as $plate => $u) {
                 $km = (float) ($mt[$u['vehicle_id']]['distance_km'] ?? 0);
                 $m['distance_km'] += $km;
+                $m['standard_raw'] = ($m['standard_raw'] ?? 0.0) + $km / $kmlOf($plate);
                 $m['vehicles'] += $km > 0 ? 1 : 0;
                 if (isset($ml[$plate])) {
                     $liters = (float) $ml[$plate]->sum('liters');
                     $m['actual'] = round((float) $m['actual'] + $liters, 2);
                     $loggedKm += $km;
-                    $m['inefficient'] += $km > 0 && $liters > $km / $kml ? 1 : 0;
+                    $m['inefficient'] += $km > 0 && $liters > $km / $kmlOf($plate) ? 1 : 0;
                 }
             }
             $m['distance_km'] = round($m['distance_km'], 2);
-            $m['standard'] = $std($m['distance_km']);
+            $m['standard'] = round((float) ($m['standard_raw'] ?? 0), 2);
+            unset($m['standard_raw']);
             $m['kml'] = $m['actual'] > 0 && $loggedKm > 0 ? round($loggedKm / $m['actual'], 2) : null;
             $months[] = $m;
         }
@@ -458,11 +463,11 @@ class McEasyDashboardService
         return [
             'available' => true, 'from' => $from->toDateString(), 'to' => $to->toDateString(),
             'rows' => $rows,
-            'standard' => ['kml' => $kml, 'price' => $price],
+            'standard' => ['kml' => $kml, 'price' => $price, 'by_type' => $byType],
             'filters' => $filters, 'selected_plates' => array_keys($units),
             'summary' => [
                 'distance_km' => $distance, 'drive_seconds' => (int) collect($rows)->sum('drive_seconds'),
-                'standard_liters' => $std($distance), 'standard_cost' => (int) round($std($distance) * $price),
+                'standard_liters' => round((float) collect($rows)->sum('standard'), 2), 'standard_cost' => (int) round(collect($rows)->sum('standard') * $price),
                 'actual_liters' => $logged->isEmpty() ? null : round((float) $logged->sum('actual'), 2),
                 'actual_cost' => $logged->isEmpty() ? null : (int) round($logged->sum('actual') * $price),
                 'diff_liters' => $logged->isEmpty() ? null : round((float) $logged->sum('diff'), 2),

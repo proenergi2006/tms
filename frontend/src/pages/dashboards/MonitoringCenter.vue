@@ -9,7 +9,7 @@
   import { useAuthStore } from '@/stores/auth'
   import { mmss, num, pct, PHASE_COLOR, SEVERITY_COLOR } from '@/utils/charts'
   import { formatDateTime } from '@/utils/format'
-  import { addBaseLayer, vehicleIcon } from '@/utils/map'
+  import { addBaseLayer, drawMcEasyGeofences, vehicleIcon } from '@/utils/map'
   import { statusLabel } from '@/utils/status'
   import 'leaflet/dist/leaflet.css'
 
@@ -83,6 +83,10 @@
   onMounted(async () => {
     loadMceasyMap()
     mapTimer = setInterval(loadMceasyMap, 600_000)
+    logisticsApi.mceasyGeofences().then(r => {
+      mcFences = r.data.data.items ?? []
+      drawMap()
+    }).catch(() => {})
     await load()
     timer = setInterval(load, 30_000)
     tick = setInterval(() => {
@@ -113,6 +117,7 @@
   let map = null
   let layer = null
   let fitted = false
+  let mcFences = []
 
   function drawMap () {
     if (!mapEl.value || !data.value) return
@@ -127,6 +132,7 @@
     for (const g of data.value.geofences) {
       L.circle([g.latitude, g.longitude], { radius: g.radius_m, color: '#607D8B', weight: 1, dashArray: '4 4', fillOpacity: 0.06 }).bindTooltip(g.name).addTo(layer)
     }
+    drawMcEasyGeofences(layer, mcFences)
     for (const u of data.value.units) {
       const critical = alertPlates.has(u.plate)
       L.marker([u.lat, u.lng], { icon: vehicleIcon(PHASE_COLOR[u.phase], critical) })
@@ -184,6 +190,38 @@
       err.value = error.response?.data?.message ?? 'Error'
     } finally {
       busy.value = false
+    }
+  }
+
+  // ── Tutup massal ──
+  const picked = ref([])
+  const bulkDlg = ref(false)
+  const bulkNote = ref('')
+  const bulkErr = ref('')
+  const bulkBusy = ref(false)
+  const closable = computed(() => (data.value?.alerts ?? []).filter(a => a.status !== 'CLOSED'))
+  const allPicked = computed(() => closable.value.length > 0 && picked.value.length === closable.value.length)
+  function togglePickAll () {
+    picked.value = allPicked.value ? [] : closable.value.map(a => a.id)
+  }
+  async function bulkClose () {
+    if (!bulkNote.value.trim()) {
+      bulkErr.value = t('lg.mon.resolutionRequired')
+
+      return
+    }
+    bulkBusy.value = true
+    bulkErr.value = ''
+    try {
+      await logisticsApi.bulkCloseAlerts(picked.value, bulkNote.value)
+      bulkDlg.value = false
+      picked.value = []
+      bulkNote.value = ''
+      await load()
+    } catch (error) {
+      bulkErr.value = error.response?.data?.message ?? 'Error'
+    } finally {
+      bulkBusy.value = false
     }
   }
 
@@ -302,11 +340,29 @@
           <v-card class="pa-3 fill-height">
             <div class="text-subtitle-1 mb-1">{{ t('lg.mon.alertQueue') }}</div>
             <div class="text-caption text-medium-emphasis mb-2">{{ t('lg.mon.alertQueueHint') }}</div>
+
+            <div v-if="canHandle && closable.length > 1" class="d-flex align-center flex-wrap ga-2 mb-2">
+              <v-checkbox-btn :indeterminate="picked.length > 0 && !allPicked" :model-value="allPicked" @update:model-value="togglePickAll" />
+              <span class="text-caption">{{ t('lg.mon.selectAll') }}</span>
+              <v-spacer />
+
+              <v-btn
+                v-if="picked.length > 0"
+                color="primary"
+                prepend-icon="mdi-check-all"
+                size="small"
+                variant="flat"
+                @click="bulkDlg = true; bulkErr = ''"
+              >{{ t('lg.mon.closeSelected', { n: picked.length }) }}</v-btn>
+            </div>
+
             <div v-if="data.alerts.length === 0" class="text-success d-flex align-center ga-2 pa-4"><v-icon icon="mdi-check-circle-outline" />{{ t('lg.mon.noAlerts') }}</div>
 
             <div class="mc-alerts">
               <div v-for="a in data.alerts" :key="a.id" class="mc-alert" :class="`mc-alert--${a.severity}`">
                 <div class="d-flex align-start ga-2">
+                  <v-checkbox-btn v-if="canHandle && closable.length > 1 && a.status !== 'CLOSED'" v-model="picked" density="compact" :value="a.id" />
+
                   <div class="flex-grow-1 min-w-0">
                     <div class="font-weight-medium">{{ a.title }}</div>
 
@@ -418,6 +474,23 @@
       :plate="live.plate"
       :reference="live.reference"
     />
+
+    <v-dialog v-model="bulkDlg" max-width="460">
+      <v-card>
+        <v-card-title>{{ t('lg.mon.closeSelected', { n: picked.length }) }}</v-card-title>
+
+        <v-card-text>
+          <div class="text-body-2 mb-3">{{ t('lg.mon.bulkHint') }}</div>
+          <v-textarea v-model="bulkNote" :error-messages="bulkErr" :label="t('lg.mon.note')" rows="2" />
+        </v-card-text>
+
+        <v-card-actions>
+          <v-btn @click="bulkDlg = false">{{ t('common.cancel') }}</v-btn>
+          <v-spacer />
+          <v-btn color="primary" :loading="bulkBusy" variant="flat" @click="bulkClose">{{ t('lg.mon.closeAlert') }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <v-dialog v-model="dlg" max-width="520">
       <v-card v-if="sel">

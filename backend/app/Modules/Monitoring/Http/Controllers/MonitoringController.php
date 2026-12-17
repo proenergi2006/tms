@@ -95,6 +95,60 @@ class MonitoringController extends Controller
         return response()->json(['data' => ['reports' => $reports->catalog(), 'plates' => $reports->plates($request->user(), $branch), 'geofences' => $reports->geofences()]]);
     }
 
+    /** GET /monitoring/mceasy/geofences — geofence McEasy (lingkaran/poligon) untuk digambar di peta TMS. */
+    public function mceasyGeofences(\App\Modules\Monitoring\Services\McEasyGeofenceService $svc)
+    {
+        return response()->json(['data' => $svc->all()]);
+    }
+
+    /** GET /monitoring/daily-summary?branch_id — angka alert hari ini (WIB) untuk disalin sebagai laporan harian HO. */
+    public function dailySummary(Request $request)
+    {
+        $user = $request->user();
+        $start = now('Asia/Jakarta')->startOfDay()->setTimezone('UTC');
+        $q = Alert::query()->where('occurred_at', '>=', $start);
+        if ($user->isBranchScoped()) {
+            $q->where('branch_id', $user->branch_id);
+        } elseif ($request->filled('branch_id')) {
+            $q->where('branch_id', (int) $request->query('branch_id'));
+        }
+        $all = $q->get(['id', 'type', 'severity', 'status', 'title', 'plate', 'driver_name', 'occurred_at', 'sla_due_at']);
+        $open = $all->where('status', '!=', 'CLOSED');
+
+        return response()->json(['data' => [
+            'date' => now('Asia/Jakarta')->toDateString(),
+            'total' => $all->count(),
+            'open' => $open->count(),
+            'closed' => $all->count() - $open->count(),
+            'by_severity' => collect(['critical', 'high', 'medium', 'low'])->mapWithKeys(fn ($s) => [$s => $all->where('severity', $s)->count()])->all(),
+            'sla_late' => $open->where('status', 'NEW')->filter(fn ($a) => $a->sla_due_at && $a->sla_due_at->isPast())->count(),
+            'sos' => $all->where('type', 'sos')->count(),
+            'offline_open' => $open->where('type', 'device_offline')->count(),
+            'gps_security' => $all->whereIn('type', ['gps_removal_high', 'gps_removal_suspect', 'device_low_power'])->count(),
+            'critical' => $open->where('severity', 'critical')->sortByDesc('occurred_at')->take(10)->map(fn ($a) => [
+                'title' => $a->title, 'plate' => $a->plate, 'driver_name' => $a->driver_name, 'status' => $a->status, 'occurred_at' => $a->occurred_at?->setTimezone('Asia/Jakarta')->toIso8601String(),
+            ])->values()->all(),
+            'top_types' => $all->groupBy('title')->map->count()->sortDesc()->take(5)->map(fn ($n, $title) => ['title' => (string) $title, 'count' => $n])->values()->all(),
+        ]]);
+    }
+
+    /** POST /alerts/bulk-close {ids[], resolution} — tutup banyak alert sekaligus (dalam cakupan cabang user). */
+    public function bulkClose(Request $request)
+    {
+        $d = $request->validate(['ids' => ['required', 'array', 'min:1', 'max:200'], 'ids.*' => ['integer'], 'resolution' => ['required', 'string', 'max:500']]);
+        $q = Alert::query()->whereIn('id', $d['ids']);
+        if ($request->user()->isBranchScoped()) {
+            $q->where(fn ($w) => $w->where('branch_id', $request->user()->branch_id)->orWhereNull('branch_id'));
+        }
+        $closed = 0;
+        foreach ($q->where('status', '!=', 'CLOSED')->get() as $alert) {
+            $this->alerts->close($alert, $request->user(), $d['resolution']);
+            $closed++;
+        }
+
+        return response()->json(['data' => ['closed' => $closed, 'skipped' => count($d['ids']) - $closed]]);
+    }
+
     /** GET /monitoring/mceasy/notifications?from&to&plate&alert_code&page&per_page — semua notifikasi McEasy apa adanya. */
     public function mceasyNotifications(Request $request, \App\Modules\Monitoring\Services\McEasyNotificationService $svc)
     {

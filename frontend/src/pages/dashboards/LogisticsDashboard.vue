@@ -1,6 +1,7 @@
 <script setup>
   import { computed, onMounted, ref, watch } from 'vue'
   import { useI18n } from 'vue-i18n'
+  import { logisticsApi } from '@/api/logistics'
   import { branchesApi } from '@/api/masterData'
   import { useAuthStore } from '@/stores/auth'
   import { periodOptions } from '@/utils/driverScoring'
@@ -15,6 +16,34 @@
   // Role cabang otomatis terkunci ke cabangnya; role global boleh memilih cabang atau semua.
   const { t, locale } = useI18n()
   const auth = useAuthStore()
+
+  const summaryBusy = ref(false)
+  const summarySnack = ref({ show: false, text: '', color: 'success' })
+  // Ringkasan alert hari ini (WIB) sebagai teks siap tempel ke grup/email HO.
+  async function copySummary () {
+    summaryBusy.value = true
+    try {
+      const d = (await logisticsApi.dailySummary({ branch_id: branchId.value ?? undefined })).data.data
+      const branchName = branchItems.value.find(b => b.id === branchId.value)?.name ?? t('lg.allBranches')
+      const lines = [
+        t('lg.summary.title', { date: d.date, branch: branchName }),
+        t('lg.summary.total', { total: d.total, open: d.open, closed: d.closed }),
+        t('lg.summary.severity', { c: d.by_severity.critical, h: d.by_severity.high, m: d.by_severity.medium, l: d.by_severity.low }),
+        t('lg.summary.special', { sos: d.sos, offline: d.offline_open, gps: d.gps_security, late: d.sla_late }),
+      ]
+      if (d.critical.length > 0) {
+        lines.push(t('lg.summary.criticalOpen'))
+        for (const a of d.critical) lines.push(`- ${a.title}${a.plate ? ` (${a.plate})` : ''}`)
+      }
+      if (d.top_types.length > 0) lines.push(t('lg.summary.top', { list: d.top_types.map(x => `${x.title} ${x.count}x`).join(', ') }))
+      await navigator.clipboard.writeText(lines.join('\n'))
+      summarySnack.value = { show: true, text: t('lg.summary.copied'), color: 'success' }
+    } catch {
+      summarySnack.value = { show: true, text: t('lg.summary.failed'), color: 'error' }
+    } finally {
+      summaryBusy.value = false
+    }
+  }
 
   const tab = ref('monitoring')
   const tiles = [
@@ -82,6 +111,8 @@
         max-width="200"
       />
 
+      <v-btn :loading="summaryBusy" prepend-icon="mdi-clipboard-text-outline" variant="tonal" @click="copySummary">{{ t('lg.summary.button') }}</v-btn>
+
       <v-btn prepend-icon="mdi-cog-outline" to="/monitoring-settings" variant="text">{{ t('lg.settings') }}</v-btn>
     </div>
 
@@ -126,6 +157,8 @@
         @simulation="simulation = $event"
       />
     </div>
+
+    <v-snackbar v-model="summarySnack.show" :color="summarySnack.color" timeout="3000">{{ summarySnack.text }}</v-snackbar>
   </div>
 </template>
 

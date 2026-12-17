@@ -588,7 +588,14 @@ export default {
     markReplaced: 'Mark as Replaced',
     configureInterval: 'Configure Interval',
   },
+  unitMap: { search: 'Search plate or driver', none: 'Unit not found' },
   lg: {
+    summary: {
+      button: 'Copy daily summary', copied: 'Daily summary copied.', failed: 'Could not copy the summary.',
+      title: 'Control Tower summary {date} ({branch})', total: 'Alerts today: {total} (open {open}, closed {closed})',
+      severity: 'By level: critical {c}, high {h}, medium {m}, low {l}', special: 'SOS {sos}, open offline devices {offline}, GPS/power alerts {gps}, SLA breached {late}',
+      criticalOpen: 'Critical alerts still open:', top: 'Most frequent: {list}',
+    },
     tabTower: 'Control Tower',
     tower: {
       title: 'Control Tower', empty: 'No shipments in progress.', noCamera: 'Camera not connected', camError: 'Stream cannot be played', noPosition: 'No position yet',
@@ -664,6 +671,7 @@ export default {
     tileCustomer: 'Punctuality, POD, and complaints',
     tileMceasy: 'Vehicles, summary, fuel',
     mon: {
+      selectAll: 'Select all', closeSelected: 'Close {n} selected alerts', bulkHint: 'The closing reason will be recorded on every selected alert.',
       units: 'Operating units',
       unitsSub: '{own} owned · {rent} rented',
       phase: {
@@ -877,6 +885,7 @@ export default {
       thresholdsTitle: 'Detection thresholds',
       baselineTitle: 'Fuel consumption baseline',
       baselineHint: 'km/L per tank capacity; used to flag thirsty units.',
+      fuelTypeTitle: 'Fuel standard per vehicle type (McEasy Dashboard)', fuelTypeHint: 'km/L used to compute standard fuel per type. Empty = default standard.', fuelTypeNone: 'No vehicle types from McEasy yet.', fuelTypeDefault: 'default',
       other: 'Other',
       markersTitle: 'Chart markers',
       markersHint: 'E.g. the date DMS alerts & coaching went live — shown on the Safety trend chart.',
@@ -1397,7 +1406,7 @@ export default {
     rUtilization: 'Vehicle Utilization', rOf: '{a} of {b}', rIdlePct: '% Idle while Engine On', rFuelSpend: 'Fuel Spend',
     top20Title: 'Top 20 Driving Distance and Fuel', noTripsRange: 'No trips in this range.', thNo: 'No', thPlateNo: 'Plate Number', thDistKm: 'Distance (km)', thFuelL: 'Fuel (L)', thDuration: 'Duration',
     from: 'From', to: 'To', vehicleType: 'Vehicle Type', allTypes: 'All types', unit: 'Unit', allUnits: 'All units',
-    fuelNote: 'Standard = GPS distance ÷ {kml} km/L × Rp {price}/L. Actual and refueling come from the TMS fuel log (Fleet → unit → Fuel tab).',
+    fuelNote: 'Standard = GPS distance ÷ km/L × Rp {price}/L. Default {kml} km/L; set per vehicle type in Monitoring Settings. Actual and refueling come from the TMS fuel log (Fleet → unit → Fuel tab).',
     kDistance: 'Distance Traveled', kDrive: 'Driving Duration', kStandard: 'Standard Fuel', kActual: 'Actual Fuel (log)', kDiff: 'Standard − Actual Difference', noLogs: 'no fuel logs in this period yet', overuse: 'Overuse', saving: 'Saving',
     kRefills: 'Total Refueling', refillSub: '{l} L · {n} vehicles', kViolations: 'Total Violations', vehiclesN: '{n} vehicles',
     topUsage: 'Top 20 Fuel Usage', noUsage: 'No usage in this period.', thDistance: 'Distance', thStandard: 'Standard', thActual: 'Actual', thDiff: 'Difference',

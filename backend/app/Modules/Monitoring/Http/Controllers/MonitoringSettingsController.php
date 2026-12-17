@@ -33,6 +33,7 @@ class MonitoringSettingsController extends Controller
             'alert_sla_minutes' => ['sometimes', 'array'], 'alert_sla_minutes.*' => ['integer', 'min:1', 'max:10080'],
             'thresholds' => ['sometimes', 'array'], 'thresholds.*' => ['numeric', 'min:0'],
             'fuel_baseline_kml' => ['sometimes', 'array'], 'fuel_baseline_kml.*' => ['numeric', 'min:0.1'],
+            'mceasy_fuel_kml_by_type' => ['sometimes', 'array', 'max:100'], 'mceasy_fuel_kml_by_type.*' => ['numeric', 'min:0.1', 'max:50'],
             'voice_presets' => ['sometimes', 'array', 'max:10'], 'voice_presets.*' => ['string', 'max:120'],
             'notify' => ['sometimes', 'array'], 'notify.enabled' => ['boolean'], 'notify.min_severity' => ['in:low,medium,high,critical'], 'notify.escalate_on_sla_breach' => ['boolean'],
             'notify.telegram_chat_id' => ['nullable', 'string', 'max:60'], 'notify.whatsapp_numbers' => ['array', 'max:20'], 'notify.whatsapp_numbers.*' => ['string', 'max:20'],

@@ -47,6 +47,30 @@ class McEasyPullTest extends TestCase
             && $r->hasHeader('Authorization', 'Bearer fake'));
     }
 
+    public function test_device_security_alerts_become_alerts_but_disarmed_stays_noise(): void
+    {
+        config(['telematics.vendors.mceasy.token' => 'fake', 'telematics.vendors.mceasy.plates' => null, 'services.ospod.base_url' => null]);
+        $branch = Branch::create(['code' => 'JKT', 'name' => 'Jakarta']);
+        Fleet::create(['plate_number' => 'B 1 TES', 'fleet_type' => 'tangki', 'branch_id' => $branch->id, 'status' => 'aktif', 'capacity' => 16]);
+        $row = fn (int $code, string $min) => [
+            'alertType' => 'x', 'alertCode' => $code, 'date' => now()->subMinutes((int) $min)->utc()->format('Y-m-d\TH:i:s.000\Z'),
+            'latitude' => -6.2, 'longitude' => 106.9, 'licensePlate' => 'B 1 TES', 'driverName' => '',
+            'geolocation' => [], 'threshold' => '', 'actual' => '', 'image' => [], 'video' => [],
+        ];
+        Http::fake(['vsms-v2-public.mceasy.com/*' => Http::response([
+            'metadata' => ['total_page' => 1],
+            'data' => ['paginated_result' => [$row(153, '9'), $row(154, '8'), $row(2, '7'), $row(134, '6'), $row(18, '5'), $row(49, '4'), $row(104, '3'), $row(1, '2')]],
+        ])]);
+
+        $this->artisan('telematics:pull mceasy')->assertSuccessful();
+
+        $this->assertEqualsCanonicalizing(
+            ['gps_removal_high', 'gps_removal_suspect', 'device_low_power', 'adas_human_detection', 'engine_overheat', 'shock', 'geofence_long_stop'],
+            Alert::pluck('type')->all()
+        );
+        $this->assertSame('critical', Alert::where('type', 'gps_removal_high')->value('severity'));
+    }
+
     public function test_failed_item_is_retried_on_next_delivery(): void
     {
         config(['services.ospod.base_url' => null]);

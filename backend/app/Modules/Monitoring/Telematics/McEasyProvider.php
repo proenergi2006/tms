@@ -144,6 +144,10 @@ class McEasyProvider extends CanonicalProvider
         54 => 'dms_smoking', 55 => 'dms_phone', 56 => 'dms_distraction', 110 => 'dms_seatbelt',
         111 => 'camera_blocked', 112 => 'camera_blocked',
         90 => 'adas_forward_collision', 91 => 'adas_headway', 92 => 'adas_lane_departure',
+        // Alert perangkat & keselamatan (usulan pemetaan POC minggu 3).
+        // Kode 1 (Device disarmed) SENGAJA tidak dipetakan: di data unit uji muncul berulang setiap mesin hidup/mati, jadi jadi noise.
+        153 => 'gps_removal_high', 154 => 'gps_removal_suspect', 2 => 'device_low_power',
+        134 => 'adas_human_detection', 18 => 'engine_overheat', 49 => 'shock', 104 => 'geofence_long_stop',
     ];
 
     /** Tarik posisi terkini dan GET /notifications. Item yang sudah pernah masuk dibuang oleh dedupe di TelematicsIngestService. */

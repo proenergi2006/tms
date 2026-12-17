@@ -1,9 +1,10 @@
 <script setup>
   import L from 'leaflet'
-  import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+  import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
   import { useI18n } from 'vue-i18n'
+  import { logisticsApi } from '@/api/logistics'
   import { PHASE_COLOR } from '@/utils/charts'
-  import { addBaseLayer, vehicleIcon } from '@/utils/map'
+  import { addBaseLayer, drawMcEasyGeofences, vehicleIcon } from '@/utils/map'
   import 'leaflet/dist/leaflet.css'
 
   // Peta seluruh unit + geofence, sama dengan peta di Monitoring Center.
@@ -21,19 +22,39 @@
   let layer = null
   let observer = null
   let fitted = false
+  const markers = new Map()
+  const mcFences = ref([])
+  const query = ref('')
+  const matches = computed(() => {
+    const q = query.value.trim().toLowerCase()
+    if (!q) return []
+
+    return props.units.filter(u => `${u.plate} ${u.driver ?? ''}`.toLowerCase().includes(q)).slice(0, 8)
+  })
+
+  function focusUnit (u) {
+    const m = markers.get(u.plate)
+    if (!m) return
+    map.setView([u.lat, u.lng], Math.max(map.getZoom(), 15))
+    m.openPopup()
+    query.value = ''
+  }
 
   function draw () {
     if (!map) return
     layer.clearLayers()
+    markers.clear()
     const alertPlates = new Set(props.alerts.filter(a => a.severity === 'critical' && a.plate).map(a => a.plate))
     for (const g of props.geofences) {
       L.circle([g.latitude, g.longitude], { radius: g.radius_m, color: '#607D8B', weight: 1, dashArray: '4 4', fillOpacity: 0.06 }).bindTooltip(g.name).addTo(layer)
     }
+    drawMcEasyGeofences(layer, mcFences.value)
     for (const u of props.units) {
       const critical = alertPlates.has(u.plate)
-      L.marker([u.lat, u.lng], { icon: vehicleIcon(PHASE_COLOR[u.phase], critical) })
+      const marker = L.marker([u.lat, u.lng], { icon: vehicleIcon(PHASE_COLOR[u.phase], critical) })
         .bindPopup(`<strong>${u.plate}</strong><br>${u.driver ?? ''}<br>${t(`lg.mon.phase.${u.phase}`)}${u.speed ? ` · ${Math.round(u.speed)} km/j` : ''}<br><span style="opacity:.6">${u.source === 'gps' ? 'GPS' : 'HP driver'}</span>`)
         .addTo(layer)
+      markers.set(u.plate, marker)
     }
     if (!fitted && props.units.length > 0) {
       map.fitBounds(props.units.map(u => [u.lat, u.lng]), { padding: [30, 30], maxZoom: 12 })
@@ -52,6 +73,12 @@
     await nextTick()
     map.invalidateSize()
     draw()
+    try {
+      mcFences.value = (await logisticsApi.mceasyGeofences()).data.data.items ?? []
+      draw()
+    } catch {
+      mcFences.value = []
+    }
   })
   onBeforeUnmount(() => {
     observer?.disconnect()
@@ -62,9 +89,40 @@
 </script>
 
 <template>
-  <div ref="mapEl" class="unit-map" :style="{ height }" />
+  <div class="unit-map-wrap" :style="{ height }">
+    <div ref="mapEl" class="unit-map" />
+
+    <div class="unit-search">
+      <v-text-field
+        v-model="query"
+        bg-color="white"
+        clearable
+        density="compact"
+        hide-details
+        :label="t('unitMap.search')"
+        prepend-inner-icon="mdi-magnify"
+        variant="solo"
+      />
+
+      <v-list v-if="matches.length > 0" class="unit-search__list" density="compact" elevation="4">
+        <v-list-item
+          v-for="u in matches"
+          :key="u.plate"
+          :subtitle="u.driver || '-'"
+          :title="u.plate"
+          @click="focusUnit(u)"
+        />
+      </v-list>
+
+      <div v-else-if="query && query.trim()" class="unit-search__empty">{{ t('unitMap.none') }}</div>
+    </div>
+  </div>
 </template>
 
 <style scoped>
-.unit-map { width: 100%; border-radius: 10px; overflow: hidden; position: relative; z-index: 0; }
+.unit-map-wrap { position: relative; z-index: 0; }
+.unit-map { width: 100%; height: 100%; border-radius: 10px; overflow: hidden; position: relative; z-index: 0; }
+.unit-search { position: absolute; top: 10px; right: 10px; z-index: 500; width: 250px; }
+.unit-search__list { margin-top: 4px; border-radius: 8px; }
+.unit-search__empty { margin-top: 4px; padding: 6px 10px; background: #fff; color: #666; border-radius: 8px; font-size: 12px; }
 </style>

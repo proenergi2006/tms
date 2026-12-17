@@ -25,6 +25,8 @@ class SettingsService
         ],
         // Baseline konsumsi (km/L) per kapasitas tangki (KL). Baseline per rute bisa ditambahkan nanti.
         'fuel_baseline_kml' => ['16' => 2.3, '10' => 2.8, '8' => 3.5, '5' => 4.5, 'default' => 2.5],
+        // Standar km/L per jenis kendaraan di Dashboard McEasy (kunci = jenis seperti "QUESTER/CWE280"). Kosong = pakai km/L bawaan.
+        'mceasy_fuel_kml_by_type' => [],
         // Penanda di grafik tren, mis. tanggal alert DMS & coaching mulai aktif: [{date: 'YYYY-MM-DD', label: '...'}]
         'markers' => [],
         // Notifikasi alert ke Telegram/WhatsApp (kredensial di .env, lihat config/alert_notify.php). by_branch: {branch_id: {telegram_chat_id, whatsapp_numbers[]}}

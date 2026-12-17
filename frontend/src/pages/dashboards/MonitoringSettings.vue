@@ -100,12 +100,24 @@
 
   // ── Target & ambang ──
   const settings = ref(null)
+  const fuelTypes = ref([])
   async function loadSettings () {
     settings.value = (await logisticsApi.settings()).data.data
+    // PHP mengirim array kosong sebagai [] — ubah jadi objek supaya bisa diisi per jenis.
+    const byType = settings.value.mceasy_fuel_kml_by_type
+    settings.value.mceasy_fuel_kml_by_type = Array.isArray(byType) ? {} : { ...byType }
+    try {
+      const to = new Date().toISOString().slice(0, 10)
+      const from = new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10)
+      fuelTypes.value = (await logisticsApi.mceasyFuel({ from, to })).data.data.filters?.types ?? []
+    } catch {
+      fuelTypes.value = []
+    }
   }
   async function saveSettings () {
     const { targets, alert_sla_minutes, thresholds, fuel_baseline_kml, markers } = settings.value
-    await logisticsApi.saveSettings({ targets, alert_sla_minutes, thresholds, fuel_baseline_kml, markers })
+    const mceasy_fuel_kml_by_type = Object.fromEntries(Object.entries(settings.value.mceasy_fuel_kml_by_type ?? {}).filter(([, v]) => v !== '' && v !== null && Number(v) > 0))
+    await logisticsApi.saveSettings({ targets, alert_sla_minutes, thresholds, fuel_baseline_kml, markers, mceasy_fuel_kml_by_type })
     toast(t('lg.set.saved'))
   }
   function addMarker () {
@@ -383,6 +395,25 @@
             density="compact"
             :disabled="!canManage"
             :label="key === 'default' ? t('lg.set.other') : `${key} KL`"
+            step="0.1"
+            suffix="km/L"
+            type="number"
+          />
+        </v-card>
+
+        <v-card class="pa-4 mb-4">
+          <div class="text-subtitle-1 mb-1">{{ t('lg.set.fuelTypeTitle') }}</div>
+          <div class="text-caption text-medium-emphasis mb-2">{{ t('lg.set.fuelTypeHint') }}</div>
+          <div v-if="fuelTypes.length === 0" class="text-caption text-medium-emphasis">{{ t('lg.set.fuelTypeNone') }}</div>
+
+          <v-text-field
+            v-for="ft in fuelTypes"
+            :key="ft"
+            v-model.number="settings.mceasy_fuel_kml_by_type[ft]"
+            density="compact"
+            :disabled="!canManage"
+            :label="ft"
+            :placeholder="t('lg.set.fuelTypeDefault')"
             step="0.1"
             suffix="km/L"
             type="number"

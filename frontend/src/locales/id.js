@@ -588,7 +588,14 @@ export default {
     markReplaced: 'Tandai Diganti',
     configureInterval: 'Atur Interval',
   },
+  unitMap: { search: 'Cari plat atau driver', none: 'Unit tidak ditemukan' },
   lg: {
+    summary: {
+      button: 'Salin ringkasan harian', copied: 'Ringkasan harian disalin.', failed: 'Gagal menyalin ringkasan.',
+      title: 'Ringkasan Control Tower {date} ({branch})', total: 'Alert hari ini: {total} (terbuka {open}, selesai {closed})',
+      severity: 'Per tingkat: kritis {c}, tinggi {h}, sedang {m}, rendah {l}', special: 'SOS {sos}, perangkat offline terbuka {offline}, alert GPS/daya {gps}, SLA terlewat {late}',
+      criticalOpen: 'Alert kritis yang masih terbuka:', top: 'Terbanyak: {list}',
+    },
     tabTower: 'Control Tower',
     tower: {
       title: 'Control Tower', empty: 'Tidak ada pengiriman yang sedang berjalan.', noCamera: 'Kamera belum terhubung', camError: 'Stream tidak bisa diputar', noPosition: 'Belum ada posisi',
@@ -664,6 +671,7 @@ export default {
     tileCustomer: 'Ketepatan, POD, dan komplain',
     tileMceasy: 'Kendaraan, rangkuman, BBM',
     mon: {
+      selectAll: 'Pilih semua', closeSelected: 'Tutup {n} alert terpilih', bulkHint: 'Alasan penutupan akan dicatat di semua alert terpilih.',
       units: 'Unit beroperasi',
       unitsSub: '{own} milik · {rent} sewa',
       phase: {
@@ -877,6 +885,7 @@ export default {
       thresholdsTitle: 'Ambang deteksi',
       baselineTitle: 'Baseline konsumsi BBM',
       baselineHint: 'km/L per kapasitas tangki; dipakai menandai unit boros.',
+      fuelTypeTitle: 'Standar BBM per jenis kendaraan (Dashboard McEasy)', fuelTypeHint: 'km/L untuk menghitung BBM standar per jenis. Kosong = pakai standar bawaan.', fuelTypeNone: 'Belum ada jenis kendaraan dari McEasy.', fuelTypeDefault: 'bawaan',
       other: 'Lainnya',
       markersTitle: 'Penanda grafik',
       markersHint: 'Mis. tanggal alert DMS & coaching mulai aktif — tampil di grafik tren Safety.',
@@ -1397,7 +1406,7 @@ export default {
     rUtilization: 'Utilisasi Kendaraan Jalan', rOf: '{a} dari {b}', rIdlePct: '% Idle saat Mesin Hidup', rFuelSpend: 'Pengeluaran BBM',
     top20Title: 'Top 20 Jarak Mengemudi dan Bahan Bakar', noTripsRange: 'Tidak ada perjalanan di rentang ini.', thNo: 'No', thPlateNo: 'Plat Nomor', thDistKm: 'Jarak (km)', thFuelL: 'BBM (L)', thDuration: 'Durasi',
     from: 'Dari', to: 'Sampai', vehicleType: 'Jenis Kendaraan', allTypes: 'Semua jenis', unit: 'Unit', allUnits: 'Semua unit',
-    fuelNote: 'Standar = jarak GPS ÷ {kml} km/L × Rp {price}/L. Aktual dan pengisian diambil dari log BBM TMS (Armada → unit → tab BBM).',
+    fuelNote: 'Standar = jarak GPS ÷ km/L × Rp {price}/L. km/L bawaan {kml}; per jenis kendaraan bisa diatur di Pengaturan Monitoring. Aktual dan pengisian diambil dari log BBM TMS (Armada → unit → tab BBM).',
     kDistance: 'Jarak Tempuh', kDrive: 'Durasi Tempuh', kStandard: 'BBM Standar', kActual: 'BBM Aktual (log)', kDiff: 'Selisih Standar − Aktual', noLogs: 'belum ada log BBM di periode ini', overuse: 'Boros', saving: 'Hemat',
     kRefills: 'Total Pengisian', refillSub: '{l} L · {n} kendaraan', kViolations: 'Total Pelanggaran', vehiclesN: '{n} kendaraan',
     topUsage: 'Top 20 Penggunaan Bahan Bakar', noUsage: 'Tidak ada pemakaian di periode ini.', thDistance: 'Jarak', thStandard: 'Standar', thActual: 'Aktual', thDiff: 'Selisih',
