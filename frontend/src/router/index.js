@@ -33,6 +33,7 @@ import ManagementOverview from '@/pages/reports/ManagementOverview.vue'
 import SlaReport from '@/pages/reports/SlaReport.vue'
 import RequestForm from '@/pages/requests/RequestForm.vue'
 import RequestsList from '@/pages/requests/RequestsList.vue'
+import ShareView from '@/pages/share/ShareView.vue'
 import ShipmentDetail from '@/pages/shipments/ShipmentDetail.vue'
 import ShipmentsList from '@/pages/shipments/ShipmentsList.vue'
 import Sso from '@/pages/Sso.vue'
@@ -67,6 +68,12 @@ const router = createRouter({
       component: WorkOrderPrint,
       props: true,
       meta: { requiresAuth: true },
+    },
+    {
+      // Tautan berbagi Control Tower untuk management: publik (token + PIN), tanpa layout aplikasi.
+      path: '/share/:token',
+      component: ShareView,
+      meta: { requiresAuth: false },
     },
     {
       path: '/',

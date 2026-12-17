@@ -588,6 +588,16 @@ export default {
     markReplaced: 'Mark as Replaced',
     configureInterval: 'Configure Interval',
   },
+  share: {
+    tab: 'Share Links', button: 'Share', title: 'Control Tower', pin: 'PIN', pinHint: 'Enter the 6-digit PIN you received.', open: 'Open', failed: 'Could not open the link.',
+    sessionEnded: 'Session ended because the link was opened on another device. Enter the PIN again.', expiredTitle: 'Link not valid', expiredText: 'This link has expired or was revoked. Ask the TMS team for a new one.',
+    allBranches: 'All branches', updated: 'Updated', validUntil: 'Valid until', readonly: 'View only', units: 'Units', openAlerts: 'Open alerts', driverNote: 'Driver names are shown as initials. Cameras are not available in this view.',
+    manageTitle: 'Control Tower share links', manageHint: 'For management: view-only, no login, no cameras. Each link has a 6-digit PIN for one person (only one active device at a time), an expiry, and can be revoked.',
+    create: 'Create link', createdTitle: 'Link ready to share', label: 'Name', labelFor: 'Who is it for (e.g. Board)', labelRequired: 'Name is required.', scope: 'Scope', validDays: 'Valid (days)', noCamera: 'This link does not show cameras, video, photos, or phone numbers.',
+    generate: 'Create', showOnce: 'The link and PIN are shown only this once. Copy them now.', link: 'Link', sendSeparately: 'Send the PIN through a different channel than the link (e.g. link by email, PIN by WhatsApp).', copied: 'Copied.',
+    none: 'No links yet.', opened: 'Opened', log: 'Log', revoke: 'Revoke', time: 'Time', action: 'Action', noLogs: 'No activity yet.',
+    status: { active: 'Active', expired: 'Expired', revoked: 'Revoked' }, act: { unlock: 'Signed in', wrong_pin: 'Wrong PIN', locked: 'Rejected (locked)', busy: 'Rejected (in use on another device)' },
+  },
   unitMap: { search: 'Search plate or driver', none: 'Unit not found' },
   lg: {
     summary: {

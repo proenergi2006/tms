@@ -113,6 +113,8 @@
 
       <v-btn :loading="summaryBusy" prepend-icon="mdi-clipboard-text-outline" variant="tonal" @click="copySummary">{{ t('lg.summary.button') }}</v-btn>
 
+      <v-btn v-if="auth.hasPermission('monitoring.manage')" prepend-icon="mdi-share-variant-outline" to="/monitoring-settings?tab=share" variant="tonal">{{ t('share.button') }}</v-btn>
+
       <v-btn prepend-icon="mdi-cog-outline" to="/monitoring-settings" variant="text">{{ t('lg.settings') }}</v-btn>
     </div>
 

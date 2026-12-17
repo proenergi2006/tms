@@ -14,6 +14,9 @@
     geofences: { type: Array, default: () => [] },
     height: { type: String, default: '360px' },
     googleKey: { type: String, default: null },
+    // Halaman publik (tautan berbagi) tidak boleh memanggil API ber-login: geofence McEasy dikirim lewat prop.
+    fetchMceasy: { type: Boolean, default: true },
+    mceasyFences: { type: Array, default: () => [] },
   })
   const { t } = useI18n()
 
@@ -48,7 +51,7 @@
     for (const g of props.geofences) {
       L.circle([g.latitude, g.longitude], { radius: g.radius_m, color: '#607D8B', weight: 1, dashArray: '4 4', fillOpacity: 0.06 }).bindTooltip(g.name).addTo(layer)
     }
-    drawMcEasyGeofences(layer, mcFences.value)
+    drawMcEasyGeofences(layer, props.fetchMceasy ? mcFences.value : props.mceasyFences)
     for (const u of props.units) {
       const critical = alertPlates.has(u.plate)
       const marker = L.marker([u.lat, u.lng], { icon: vehicleIcon(PHASE_COLOR[u.phase], critical) })
@@ -73,6 +76,7 @@
     await nextTick()
     map.invalidateSize()
     draw()
+    if (!props.fetchMceasy) return
     try {
       mcFences.value = (await logisticsApi.mceasyGeofences()).data.data.items ?? []
       draw()
@@ -85,7 +89,7 @@
     map?.remove()
     map = null
   })
-  watch(() => [props.units, props.alerts], draw)
+  watch(() => [props.units, props.alerts, props.mceasyFences], draw)
 </script>
 
 <template>

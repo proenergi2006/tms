@@ -2,9 +2,11 @@
   import L from 'leaflet'
   import { computed, nextTick, onMounted, ref, watch } from 'vue'
   import { useI18n } from 'vue-i18n'
+  import { useRoute } from 'vue-router'
   import { logisticsApi } from '@/api/logistics'
   import NotifyTab from '@/components/NotifyTab.vue'
   import RoutesTab from '@/components/RoutesTab.vue'
+  import ShareTab from '@/components/ShareTab.vue'
   import { useAuthStore } from '@/stores/auth'
   import { formatDateTime } from '@/utils/format'
   import 'leaflet/dist/leaflet.css'
@@ -13,7 +15,8 @@
   const { t } = useI18n()
   const auth = useAuthStore()
   const canManage = computed(() => auth.hasPermission('monitoring.manage'))
-  const tab = ref('geofence')
+  const route = useRoute()
+  const tab = ref(['geofence', 'routes', 'shift', 'customer', 'targets', 'notify', 'devices', 'share', 'integration'].includes(route.query.tab) ? route.query.tab : 'geofence')
   const snack = ref({ show: false, text: '' })
   function toast (text) {
     snack.value = { show: true, text }
@@ -170,11 +173,13 @@
       <v-tab value="targets">{{ t('lg.set.targets') }}</v-tab>
       <v-tab value="notify">{{ t('lg.notify.tab') }}</v-tab>
       <v-tab value="devices">{{ t('lg.set.devices') }}</v-tab>
+      <v-tab value="share">{{ t('share.tab') }}</v-tab>
       <v-tab value="integration">{{ t('lg.set.integration') }}</v-tab>
     </v-tabs>
 
     <RoutesTab v-if="tab === 'routes'" :can-manage="canManage" />
     <NotifyTab v-if="tab === 'notify'" :can-manage="canManage" />
+    <ShareTab v-if="tab === 'share'" :can-manage="canManage" />
 
     <!-- Geofence -->
     <v-card v-if="tab === 'geofence'">

@@ -588,6 +588,16 @@ export default {
     markReplaced: 'Tandai Diganti',
     configureInterval: 'Atur Interval',
   },
+  share: {
+    tab: 'Tautan Berbagi', button: 'Bagikan', title: 'Control Tower', pin: 'PIN', pinHint: 'Masukkan PIN 6 digit yang Anda terima.', open: 'Buka', failed: 'Gagal membuka tautan.',
+    sessionEnded: 'Sesi berakhir karena tautan dibuka di perangkat lain. Masukkan PIN lagi.', expiredTitle: 'Tautan tidak berlaku', expiredText: 'Tautan ini sudah kedaluwarsa atau dicabut. Minta tautan baru ke tim TMS.',
+    allBranches: 'Semua cabang', updated: 'Diperbarui', validUntil: 'Berlaku sampai', readonly: 'Lihat-saja', units: 'Unit', openAlerts: 'Alert terbuka', driverNote: 'Nama driver ditampilkan sebagai inisial. Kamera tidak tersedia di tampilan ini.',
+    manageTitle: 'Tautan berbagi Control Tower', manageHint: 'Untuk management: lihat-saja, tanpa login, tanpa kamera. Setiap tautan punya PIN 6 digit untuk satu orang (hanya satu perangkat aktif sekaligus), masa berlaku, dan bisa dicabut.',
+    create: 'Buat tautan', createdTitle: 'Tautan siap dibagikan', label: 'Nama', labelFor: 'Untuk siapa (mis. Direksi)', labelRequired: 'Nama wajib diisi.', scope: 'Cakupan', validDays: 'Berlaku (hari)', noCamera: 'Tautan ini tidak menampilkan kamera, video, foto, atau nomor HP.',
+    generate: 'Buat', showOnce: 'Tautan dan PIN hanya tampil sekali ini. Salin sekarang.', link: 'Tautan', sendSeparately: 'Kirim PIN lewat jalur terpisah dari tautan (misalnya tautan lewat email, PIN lewat WhatsApp).', copied: 'Disalin.',
+    none: 'Belum ada tautan.', opened: 'Dibuka', log: 'Log', revoke: 'Cabut', time: 'Waktu', action: 'Aksi', noLogs: 'Belum ada aktivitas.',
+    status: { active: 'Aktif', expired: 'Kedaluwarsa', revoked: 'Dicabut' }, act: { unlock: 'Berhasil masuk', wrong_pin: 'PIN salah', locked: 'Ditolak (terkunci)', busy: 'Ditolak (dipakai perangkat lain)' },
+  },
   unitMap: { search: 'Cari plat atau driver', none: 'Unit tidak ditemukan' },
   lg: {
     summary: {

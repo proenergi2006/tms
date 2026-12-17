@@ -56,6 +56,10 @@ Route::middleware('permission:alert.handle')->group(function () {
 
 Route::middleware('permission:monitoring.manage')->prefix('monitoring')->group(function () {
     Route::put('settings', [MonitoringSettingsController::class, 'updateSettings']);
+    Route::get('share-links', [\App\Modules\Monitoring\Http\Controllers\ShareLinkController::class, 'index']);
+    Route::post('share-links', [\App\Modules\Monitoring\Http\Controllers\ShareLinkController::class, 'store']);
+    Route::delete('share-links/{id}', [\App\Modules\Monitoring\Http\Controllers\ShareLinkController::class, 'destroy'])->whereNumber('id');
+    Route::get('share-links/{id}/logs', [\App\Modules\Monitoring\Http\Controllers\ShareLinkController::class, 'logs'])->whereNumber('id');
     Route::post('notify-test', [MonitoringSettingsController::class, 'notifyTest']);
     Route::get('routes/suggestions', [RouteController::class, 'suggestions']);
     Route::post('routes', [RouteController::class, 'store']);

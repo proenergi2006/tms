@@ -34,6 +34,12 @@ Route::prefix('v1')->group(function () {
     // Webhook perangkat telematika — publik, dijaga HMAC per vendor (TelematicsController).
     Route::post('/telematics/webhook/{vendor}', [TelematicsController::class, 'webhook'])->middleware('throttle:1200,1');
 
+    // Tampilan publik Control Tower lewat tautan berbagi (token + PIN + sesi tunggal); lihat PublicShareController.
+    Route::prefix('public/share/{token}')->group(function () {
+        Route::post('/unlock', [\App\Modules\Monitoring\Http\Controllers\PublicShareController::class, 'unlock'])->middleware('throttle:10,1');
+        Route::get('/data', [\App\Modules\Monitoring\Http\Controllers\PublicShareController::class, 'data'])->middleware('throttle:60,1');
+    });
+
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/user', function (Request $request) {
             return $request->user();
