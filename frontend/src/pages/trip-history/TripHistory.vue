@@ -132,6 +132,9 @@
   }
 
   function seek (v) {
+    // Slider membulatkan nilai ke step dan bisa memancarkan update saat progress diubah dari kode;
+    // tanpa penjaga ini progress terseret kembali ke nilai bulat dan truk macet pada kecepatan 1x.
+    if (Math.abs(v - progress.value) < 2) return
     progress.value = v
     lastTs = 0
     render()
@@ -325,13 +328,13 @@
         </div>
 
         <v-slider
-          v-model="progress"
           class="mt-2"
           color="primary"
           hide-details
           max="1000"
           min="0"
-          step="1"
+          :model-value="progress"
+          step="0"
           :thumb-label="false"
           @update:model-value="seek"
         />
