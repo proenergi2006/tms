@@ -15,7 +15,7 @@ class ShareLinkController extends Controller
     private function row(ShareLink $l): array
     {
         return [
-            'id' => $l->id, 'label' => $l->label, 'branch_id' => $l->branch_id, 'branch' => $l->branch?->name,
+            'id' => $l->id, 'label' => $l->label, 'allow_camera' => $l->allow_camera, 'branch_id' => $l->branch_id, 'branch' => $l->branch?->name,
             'status' => $l->status(), 'expires_at' => $l->expires_at, 'revoked_at' => $l->revoked_at, 'open_count' => $l->open_count, 'last_opened_at' => $l->last_opened_at,
             'created_by' => $l->creator?->name, 'created_at' => $l->created_at,
         ];
@@ -29,8 +29,11 @@ class ShareLinkController extends Controller
     /** POST — token dan PIN hanya dikembalikan di respons ini. */
     public function store(Request $request)
     {
-        $d = $request->validate(['label' => ['required', 'string', 'max:100'], 'branch_id' => ['nullable', 'integer', 'exists:branches,id'], 'days' => ['required', 'integer', 'min:1', 'max:30']]);
-        $made = $this->shares->create($request->user(), $d['label'], $d['branch_id'] ?? null, (int) $d['days']);
+        $d = $request->validate(['label' => ['required', 'string', 'max:100'], 'branch_id' => ['nullable', 'integer', 'exists:branches,id'], 'days' => ['required', 'integer', 'min:1', 'max:30'], 'camera' => ['sometimes', 'boolean']]);
+        $camera = (bool) ($d['camera'] ?? false);
+        // Tautan yang membuka kamera berlaku paling lama 1 hari.
+        abort_if($camera && (int) $d['days'] > 1, 422, 'Tautan dengan kamera berlaku maksimal 1 hari.');
+        $made = $this->shares->create($request->user(), $d['label'], $d['branch_id'] ?? null, (int) $d['days'], $camera);
 
         return response()->json(['data' => $this->row($made['link']->load(['creator:id,name', 'branch:id,name'])) + [
             'url' => rtrim((string) config('app.url'), '/').'/share/'.$made['token'], 'pin' => $made['pin'],

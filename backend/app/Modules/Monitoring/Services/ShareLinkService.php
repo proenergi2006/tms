@@ -23,16 +23,16 @@ class ShareLinkService
 
     public const MAX_WRONG_PINS = 5;
 
-    public function __construct(private readonly DashboardService $dashboards, private readonly McEasyGeofenceService $mcFences) {}
+    public function __construct(private readonly DashboardService $dashboards, private readonly McEasyGeofenceService $mcFences, private readonly McEasyLiveMapService $liveMap, private readonly LiveStreamService $live) {}
 
     /** @return array{link: ShareLink, token: string, pin: string} token dan PIN hanya tersedia saat ini. */
-    public function create(User $by, string $label, ?int $branchId, int $days): array
+    public function create(User $by, string $label, ?int $branchId, int $days, bool $camera = false): array
     {
         $token = Str::random(40);
         $pin = str_pad((string) random_int(0, 999_999), 6, '0', STR_PAD_LEFT);
         $link = ShareLink::create([
             'token_hash' => hash('sha256', $token), 'pin_hash' => Hash::make($pin), 'label' => $label,
-            'branch_id' => $branchId, 'created_by' => $by->id, 'expires_at' => now()->addDays($days),
+            'branch_id' => $branchId, 'allow_camera' => $camera, 'created_by' => $by->id, 'expires_at' => now()->addDays($days),
         ]);
 
         return ['link' => $link, 'token' => $token, 'pin' => $pin];
@@ -43,9 +43,9 @@ class ShareLinkService
         return strlen($token) === 40 ? ShareLink::query()->where('token_hash', hash('sha256', $token))->first() : null;
     }
 
-    private function log(ShareLink $link, string $action, Request $request): void
+    private function log(ShareLink $link, string $action, Request $request, ?string $detail = null): void
     {
-        ShareLinkLog::create(['share_link_id' => $link->id, 'action' => $action, 'ip' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 200)]);
+        ShareLinkLog::create(['share_link_id' => $link->id, 'action' => $action, 'detail' => $detail, 'ip' => $request->ip(), 'user_agent' => mb_substr((string) $request->userAgent(), 0, 200)]);
     }
 
     /**
@@ -108,6 +108,8 @@ class ShareLinkService
                 'label' => $link->label,
                 'scope' => $link->branch_id ? Branch::query()->whereKey($link->branch_id)->value('name') : null,
                 'expires_at' => $link->expires_at->toIso8601String(),
+                'allow_camera' => $link->allow_camera,
+                'mceasy_map_url' => $this->liveMap->publicLink($link->branch_id),
                 'kpis' => [
                     'operating_units' => $d['kpis']['operating_units'], 'phase' => $d['kpis']['phase'],
                     'open_alerts' => $d['kpis']['open_alerts'], 'open_by_severity' => $d['kpis']['open_by_severity'],
@@ -124,6 +126,25 @@ class ShareLinkService
                 ])->values()->all(),
             ];
         });
+    }
+
+    /** Maks. unit berbeda yang boleh disiarkan bersamaan per tautan (dalam 2 menit) — menjaga jatah stream McEasy. */
+    public const MAX_CAMERAS = 3;
+
+    /** @return array<string, mixed> */
+    public function camera(ShareLink $link, string $plate, Request $request): array
+    {
+        abort_unless($link->allow_camera, 403, 'Kamera tidak diizinkan untuk tautan ini.');
+
+        $key = "share.cam.{$link->id}";
+        $active = collect(Cache::get($key, []))->filter(fn ($at) => $at > now()->subMinutes(2)->timestamp);
+        abort_if(! $active->has($plate) && $active->count() >= self::MAX_CAMERAS, 429, 'Terlalu banyak kamera dibuka bersamaan. Tutup salah satu dulu.');
+
+        $result = $this->live->forShare($link, $plate);
+        Cache::put($key, $active->put($plate, now()->timestamp)->all(), 300);
+        $this->log($link, 'camera', $request, $plate);
+
+        return $result;
     }
 
     /** "BASUKI SANTOSO" → "B. Santoso"; nama tunggal → "B." */

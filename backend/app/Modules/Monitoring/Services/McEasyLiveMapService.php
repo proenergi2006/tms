@@ -64,6 +64,46 @@ class McEasyLiveMapService
     }
 
     /**
+     * Link peta McEasy untuk tautan berbagi publik: sama seperti linkFor() tetapi TANPA kolom nama driver.
+     * Link bawaan McEasy ini memang dirancang untuk dibagikan dan kedaluwarsa sendiri.
+     */
+    public function publicLink(?int $branchId): ?string
+    {
+        $config = (array) config('telematics.vendors.mceasy');
+        if (empty($config['token']) || empty($config['base_url'])) {
+            return null;
+        }
+        $plates = $this->plates($config, $branchId);
+        if ($plates === []) {
+            return null;
+        }
+
+        $key = 'mceasy.live-map.public.'.sha1(implode('|', $plates));
+        if ($link = Cache::get($key)) {
+            return $link;
+        }
+
+        try {
+            $response = Http::withToken((string) $config['token'])->acceptJson()->timeout(15)
+                ->post(rtrim((string) $config['base_url'], '/').'/live-data/create_temp_live_view', [
+                    'name' => 'TMS Control Tower (tautan berbagi)', 'duration' => self::DURATION_MINUTES, 'licensePlates' => $plates,
+                    'pickedColumns' => ['engineStatus', 'lastSeen', 'speed'], 'sourceMode' => 'GPS',
+                ]);
+        } catch (Throwable $e) {
+            Log::warning('McEasy: gagal membuat link peta publik.', ['exception' => $e->getMessage()]);
+
+            return null;
+        }
+        $link = $response->json('data.link');
+        if (! $response->successful() || ! is_string($link) || ! str_starts_with($link, 'https://')) {
+            return null;
+        }
+        Cache::put($key, $link, now()->addMinutes(self::DURATION_MINUTES - 60));
+
+        return $link;
+    }
+
+    /**
      * Unit yang dipantau (TELEMATICS_MCEASY_PLATES, atau seluruh armada), dibatasi cabang bila perlu.
      *
      * @param  array<string, mixed>  $config

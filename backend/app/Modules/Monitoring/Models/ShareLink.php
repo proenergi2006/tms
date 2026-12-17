@@ -13,7 +13,7 @@ class ShareLink extends Model
 
     protected $hidden = ['token_hash', 'pin_hash', 'session_hash'];
 
-    protected $casts = ['expires_at' => 'datetime', 'revoked_at' => 'datetime', 'last_opened_at' => 'datetime', 'session_seen_at' => 'datetime', 'locked_until' => 'datetime'];
+    protected $casts = ['allow_camera' => 'boolean', 'expires_at' => 'datetime', 'revoked_at' => 'datetime', 'last_opened_at' => 'datetime', 'session_seen_at' => 'datetime', 'locked_until' => 'datetime'];
 
     public function creator(): BelongsTo
     {

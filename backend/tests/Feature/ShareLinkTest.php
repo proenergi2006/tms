@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Modules\Fleet\Models\Fleet;
+use App\Modules\MasterData\Models\Branch;
 use App\Modules\MasterData\Models\Permission;
 use App\Modules\MasterData\Models\Role;
 use App\Modules\Monitoring\Models\Alert;
@@ -39,9 +41,9 @@ class ShareLinkTest extends TestCase
     }
 
     /** @return array{0: string, 1: string, 2: int} token, pin, id */
-    private function make(int $days = 7): array
+    private function make(int $days = 7, bool $camera = false): array
     {
-        $d = $this->postJson('/api/v1/monitoring/share-links', ['label' => 'Direksi', 'days' => $days])->assertCreated()->json('data');
+        $d = $this->postJson('/api/v1/monitoring/share-links', ['label' => 'Direksi', 'days' => $days, 'camera' => $camera])->assertCreated()->json('data');
         $token = basename($d['url']);
         $this->app['auth']->forgetGuards();
 
@@ -133,5 +135,76 @@ class ShareLinkTest extends TestCase
         $this->actingAs(User::factory()->create(['role_id' => $r->id]), 'sanctum');
 
         $this->postJson('/api/v1/monitoring/share-links', ['label' => 'x', 'days' => 1])->assertForbidden();
+    }
+
+    private function unlockSession(string $token, string $pin): string
+    {
+        return $this->postJson("/api/v1/public/share/{$token}/unlock", ['pin' => $pin])->assertOk()->json('data.session');
+    }
+
+    private function fakeCamera(): void
+    {
+        $branch = Branch::create(['code' => 'JKT', 'name' => 'Jakarta']);
+        foreach (['B 1 TES', 'B 2 TES', 'B 3 TES', 'B 4 TES'] as $plate) {
+            Fleet::create(['plate_number' => $plate, 'fleet_type' => 'tangki', 'branch_id' => $branch->id, 'status' => 'aktif']);
+        }
+        config([
+            'telematics.vendors.mceasy.cameras' => 'B 1 TES=IMEI1,B 2 TES=IMEI2,B 3 TES=IMEI3,B 4 TES=IMEI4',
+            'telematics.vendors.mceasy.live_url_template' => 'https://cam.test/webview/livestream?imei={device_id}&channel={channel}&token=T',
+            'telematics.vendors.mceasy.live_type' => 'iframe',
+        ]);
+    }
+
+    public function test_camera_is_off_by_default_and_road_camera_only_when_on(): void
+    {
+        $this->admin();
+        $this->fakeCamera();
+        [$off, $offPin] = $this->make();
+        $this->actingAs(User::first(), 'sanctum');
+        [$on, $onPin] = $this->make(1, true);
+        $this->app['auth']->forgetGuards();
+
+        $s1 = $this->unlockSession($off, $offPin);
+        $this->getJson("/api/v1/public/share/{$off}/camera?plate=B%201%20TES", ['X-Share-Session' => $s1])->assertForbidden();
+
+        $s2 = $this->unlockSession($on, $onPin);
+        $res = $this->getJson("/api/v1/public/share/{$on}/camera?plate=B%201%20TES", ['X-Share-Session' => $s2])->assertOk();
+        $this->assertCount(1, $res->json('data.streams'));
+        $this->assertSame(1, $res->json('data.streams.0.channel'));
+        $this->assertStringNotContainsString('channel=2', $res->getContent());
+        $this->assertStringContainsString('"detail":"B 1 TES"', json_encode(\App\Modules\Monitoring\Models\ShareLinkLog::where('action', 'camera')->first()));
+    }
+
+    public function test_camera_link_cannot_exceed_one_day_and_is_limited_in_streams(): void
+    {
+        $this->admin();
+        $this->fakeCamera();
+        $this->postJson('/api/v1/monitoring/share-links', ['label' => 'x', 'days' => 7, 'camera' => true])->assertUnprocessable();
+        $d = $this->postJson('/api/v1/monitoring/share-links', ['label' => 'x', 'days' => 1, 'camera' => true])->assertCreated()->json('data');
+        $token = basename($d['url']);
+        $this->app['auth']->forgetGuards();
+        $session = $this->unlockSession($token, $d['pin']);
+
+        $this->getJson("/api/v1/public/share/{$token}/camera?plate=B%209%20XXX", ['X-Share-Session' => $session])->assertForbidden();
+        foreach (['B 1 TES', 'B 2 TES', 'B 3 TES'] as $plate) {
+            $this->getJson("/api/v1/public/share/{$token}/camera?plate=".rawurlencode($plate), ['X-Share-Session' => $session])->assertOk();
+        }
+        $this->getJson("/api/v1/public/share/{$token}/camera?plate=B%204%20TES", ['X-Share-Session' => $session])->assertStatus(429);
+        $this->getJson("/api/v1/public/share/{$token}/camera?plate=B%201%20TES", ['X-Share-Session' => $session])->assertOk();
+    }
+
+    public function test_public_map_link_has_no_driver_name_column(): void
+    {
+        config(['telematics.vendors.mceasy.token' => 'fake', 'telematics.vendors.mceasy.base_url' => 'https://mceasy.test/v1', 'telematics.vendors.mceasy.plates' => 'B 1 TES']);
+        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::fake(['*/live-data/create_temp_live_view' => Http::response(['data' => ['link' => 'https://live.mceasy.test/abc']]), '*' => Http::response(['data' => []])]);
+        $this->admin();
+        [$token, $pin] = $this->make();
+        $session = $this->unlockSession($token, $pin);
+
+        $res = $this->getJson("/api/v1/public/share/{$token}/data", ['X-Share-Session' => $session])->assertOk();
+
+        $this->assertSame('https://live.mceasy.test/abc', $res->json('data.mceasy_map_url'));
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'create_temp_live_view') && ! in_array('driverName', $r['pickedColumns'], true));
     }
 }

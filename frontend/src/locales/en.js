@@ -596,7 +596,10 @@ export default {
     create: 'Create link', createdTitle: 'Link ready to share', label: 'Name', labelFor: 'Who is it for (e.g. Board)', labelRequired: 'Name is required.', scope: 'Scope', validDays: 'Valid (days)', noCamera: 'This link does not show cameras, video, photos, or phone numbers.',
     generate: 'Create', showOnce: 'The link and PIN are shown only this once. Copy them now.', link: 'Link', sendSeparately: 'Send the PIN through a different channel than the link (e.g. link by email, PIN by WhatsApp).', copied: 'Copied.',
     none: 'No links yet.', opened: 'Opened', log: 'Log', revoke: 'Revoke', time: 'Time', action: 'Action', noLogs: 'No activity yet.',
-    status: { active: 'Active', expired: 'Expired', revoked: 'Revoked' }, act: { unlock: 'Signed in', wrong_pin: 'Wrong PIN', locked: 'Rejected (locked)', busy: 'Rejected (in use on another device)' },
+    mapMceasy: 'McEasy map', mapTms: 'TMS map', camUnit: 'Unit', camWatch: 'Watch road camera', camTitle: 'Road camera', camNone: 'No camera is available for this unit.', camFailed: 'Could not open the camera.', camNote: 'Road camera only. The driver camera is not available.',
+    driverNoteCam: 'Driver names are shown as initials. Only the road camera is available; the driver camera is not.',
+    allowCamera: 'Allow road camera (live)', cameraWarn: 'The McEasy camera address contains a token visible to whoever holds the link. Road camera only (not the driver camera), at most 3 units at once, valid for 1 day at most. Share only with trusted people.', camChip: 'camera',
+    status: { active: 'Active', expired: 'Expired', revoked: 'Revoked' }, act: { camera: 'Opened camera', unlock: 'Signed in', wrong_pin: 'Wrong PIN', locked: 'Rejected (locked)', busy: 'Rejected (in use on another device)' },
   },
   unitMap: { search: 'Search plate or driver', none: 'Unit not found' },
   lg: {

@@ -38,6 +38,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('public/share/{token}')->group(function () {
         Route::post('/unlock', [\App\Modules\Monitoring\Http\Controllers\PublicShareController::class, 'unlock'])->middleware('throttle:10,1');
         Route::get('/data', [\App\Modules\Monitoring\Http\Controllers\PublicShareController::class, 'data'])->middleware('throttle:60,1');
+        Route::get('/camera', [\App\Modules\Monitoring\Http\Controllers\PublicShareController::class, 'camera'])->middleware('throttle:20,1');
     });
 
     Route::middleware('auth:sanctum')->group(function () {

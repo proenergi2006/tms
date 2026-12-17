@@ -41,4 +41,16 @@ class PublicShareController extends Controller
 
         return response()->json(['data' => $this->shares->data($link)]);
     }
+
+    /** GET /public/share/{token}/camera?plate — kamera JALAN saja, hanya bila tautan mengizinkan. */
+    public function camera(Request $request, string $token)
+    {
+        $d = $request->validate(['plate' => ['required', 'string', 'max:20']]);
+        $link = $this->shares->find($token);
+        abort_if($link === null, 404, 'Tautan tidak ditemukan.');
+        abort_if(! $link->isActive(), 410, 'Tautan sudah kedaluwarsa atau dicabut.');
+        abort_if(! $this->shares->validSession($link, $request->header('X-Share-Session')), 401, 'Sesi tidak berlaku.');
+
+        return response()->json(['data' => $this->shares->camera($link, trim($d['plate']), $request)]);
+    }
 }

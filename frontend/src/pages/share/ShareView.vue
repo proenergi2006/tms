@@ -3,6 +3,7 @@
   import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { useRoute } from 'vue-router'
+  import ShareCameraDialog from '@/components/ShareCameraDialog.vue'
   import UnitMap from '@/components/UnitMap.vue'
   import { PHASE_COLOR, SEVERITY_COLOR } from '@/utils/charts'
 
@@ -21,6 +22,13 @@
   const busy = ref(false)
   const data = ref(null)
   let timer = null
+  const mapSource = ref('mceasy')
+  const cam = ref({ show: false, plate: '' })
+  const camPlate = ref(null)
+  const camFetcher = async plate => (await http.get('/camera', { params: { plate }, headers: { 'X-Share-Session': localStorage.getItem(KEY) } })).data.data
+  function openCamera () {
+    if (camPlate.value) cam.value = { show: true, plate: camPlate.value }
+  }
 
   const fmt = iso => (iso ? new Date(iso).toLocaleString(locale.value === 'en' ? 'en-US' : 'id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-')
   const phases = computed(() => Object.entries(PHASE_COLOR).map(([key, color]) => ({ key, color, value: data.value?.kpis.phase[key] ?? 0 })))
@@ -143,7 +151,38 @@
       <v-row>
         <v-col cols="12" lg="8">
           <v-card class="pa-2">
+            <div class="d-flex align-center flex-wrap ga-2 mb-2">
+              <v-btn-toggle
+                v-if="data.mceasy_map_url"
+                v-model="mapSource"
+                density="compact"
+                mandatory
+                variant="outlined"
+              >
+                <v-btn size="small" value="mceasy">{{ t('share.mapMceasy') }}</v-btn>
+                <v-btn size="small" value="tms">{{ t('share.mapTms') }}</v-btn>
+              </v-btn-toggle>
+
+              <v-spacer />
+
+              <template v-if="data.allow_camera">
+                <v-autocomplete
+                  v-model="camPlate"
+                  density="compact"
+                  hide-details
+                  :items="data.units.map(u => u.plate)"
+                  :label="t('share.camUnit')"
+                  max-width="220"
+                />
+
+                <v-btn color="error" :disabled="!camPlate" prepend-icon="mdi-video-outline" @click="openCamera">{{ t('share.camWatch') }}</v-btn>
+              </template>
+            </div>
+
+            <iframe v-if="data.mceasy_map_url && mapSource === 'mceasy'" class="sh-mceasy" :src="data.mceasy_map_url" title="McEasy" />
+
             <UnitMap
+              v-else
               :alerts="data.alerts"
               :fetch-mceasy="false"
               :geofences="data.geofences"
@@ -152,7 +191,7 @@
               :units="data.units"
             />
 
-            <div class="text-caption text-medium-emphasis pa-2">{{ t('share.driverNote') }}</div>
+            <div class="text-caption text-medium-emphasis pa-2">{{ data.allow_camera ? t('share.driverNoteCam') : t('share.driverNote') }}</div>
           </v-card>
         </v-col>
 
@@ -183,6 +222,8 @@
         </v-col>
       </v-row>
     </v-container>
+
+    <ShareCameraDialog v-model="cam.show" :fetcher="camFetcher" :plate="cam.plate" />
   </div>
 </template>
 
@@ -191,6 +232,7 @@
 .sh-narrow { max-width: 420px; padding-top: 12vh; }
 .sh-hero { background: linear-gradient(120deg, #1a237e 0%, #3949ab 55%, #00897b 100%); }
 .sh-kpi { border-left: 4px solid #3949ab; background: rgba(var(--v-theme-on-surface), 0.04); }
+.sh-mceasy { width: 100%; height: 62vh; border: 0; border-radius: 8px; }
 .sh-alerts { max-height: 62vh; overflow: auto; }
 .sh-alert { border-left: 4px solid #9e9e9e; padding: 6px 10px; margin-bottom: 6px; background: rgba(var(--v-theme-on-surface), 0.03); border-radius: 6px; }
 .sh-alert--critical { border-left-color: #d32f2f; }

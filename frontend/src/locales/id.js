@@ -596,7 +596,10 @@ export default {
     create: 'Buat tautan', createdTitle: 'Tautan siap dibagikan', label: 'Nama', labelFor: 'Untuk siapa (mis. Direksi)', labelRequired: 'Nama wajib diisi.', scope: 'Cakupan', validDays: 'Berlaku (hari)', noCamera: 'Tautan ini tidak menampilkan kamera, video, foto, atau nomor HP.',
     generate: 'Buat', showOnce: 'Tautan dan PIN hanya tampil sekali ini. Salin sekarang.', link: 'Tautan', sendSeparately: 'Kirim PIN lewat jalur terpisah dari tautan (misalnya tautan lewat email, PIN lewat WhatsApp).', copied: 'Disalin.',
     none: 'Belum ada tautan.', opened: 'Dibuka', log: 'Log', revoke: 'Cabut', time: 'Waktu', action: 'Aksi', noLogs: 'Belum ada aktivitas.',
-    status: { active: 'Aktif', expired: 'Kedaluwarsa', revoked: 'Dicabut' }, act: { unlock: 'Berhasil masuk', wrong_pin: 'PIN salah', locked: 'Ditolak (terkunci)', busy: 'Ditolak (dipakai perangkat lain)' },
+    mapMceasy: 'Peta McEasy', mapTms: 'Peta TMS', camUnit: 'Unit', camWatch: 'Tonton kamera jalan', camTitle: 'Kamera jalan', camNone: 'Kamera unit ini tidak tersedia.', camFailed: 'Kamera tidak bisa dibuka.', camNote: 'Hanya kamera jalan. Kamera pengemudi tidak tersedia.',
+    driverNoteCam: 'Nama driver ditampilkan sebagai inisial. Hanya kamera jalan yang tersedia; kamera pengemudi tidak.',
+    allowCamera: 'Izinkan kamera jalan (live)', cameraWarn: 'Alamat kamera McEasy memuat token yang terlihat oleh pemegang tautan. Hanya kamera jalan (bukan kamera pengemudi), maksimal 3 unit bersamaan, berlaku maksimal 1 hari. Bagikan hanya ke orang yang dipercaya.', camChip: 'kamera',
+    status: { active: 'Aktif', expired: 'Kedaluwarsa', revoked: 'Dicabut' }, act: { camera: 'Membuka kamera', unlock: 'Berhasil masuk', wrong_pin: 'PIN salah', locked: 'Ditolak (terkunci)', busy: 'Ditolak (dipakai perangkat lain)' },
   },
   unitMap: { search: 'Cari plat atau driver', none: 'Unit tidak ditemukan' },
   lg: {

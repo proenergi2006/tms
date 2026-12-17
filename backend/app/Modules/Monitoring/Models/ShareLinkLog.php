@@ -6,5 +6,5 @@ use Illuminate\Database\Eloquent\Model;
 
 class ShareLinkLog extends Model
 {
-    protected $fillable = ['share_link_id', 'action', 'ip', 'user_agent'];
+    protected $fillable = ['share_link_id', 'action', 'detail', 'ip', 'user_agent'];
 }

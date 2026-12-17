@@ -69,6 +69,31 @@ class LiveStreamService
     }
 
     /**
+     * Siaran kamera JALAN (channel 1) untuk tautan berbagi publik. Kamera pengemudi (DMS) dan intercom TIDAK pernah
+     * diberikan. Unit harus berada dalam cakupan cabang tautan.
+     *
+     * @return array<string, mixed>
+     */
+    public function forShare(\App\Modules\Monitoring\Models\ShareLink $link, string $plate): array
+    {
+        $fleet = Fleet::query()->where('plate_number', $plate)->where('status', '!=', 'nonaktif')->first();
+        abort_if($fleet === null || ($link->branch_id && (int) $fleet->branch_id !== (int) $link->branch_id), 403, 'Unit ini tidak termasuk dalam tautan.');
+
+        $device = $this->configuredCamera($plate) ?? TelematicsDevice::query()->where('plate', $plate)->first();
+        $streams = [];
+        if ($device && is_array($config = config("telematics.vendors.{$device->vendor}"))) {
+            /** @var TelematicsProvider $provider */
+            $provider = new $config['adapter']($config);
+            $streams = array_values(array_filter($provider->liveStreams($device), fn ($s) => (int) ($s['channel'] ?? 0) === 1));
+        }
+
+        // Akses kamera lewat tautan publik selalu tercatat.
+        Log::info('camera.live.share', ['share_link_id' => $link->id, 'plate' => $plate, 'available' => $streams !== []]);
+
+        return ['plate' => $plate, 'available' => $streams !== [], 'streams' => $streams];
+    }
+
+    /**
      * Alamat klip alert yang masih berlaku. Tautan bawaan vendor kedaluwarsa, jadi diminta ulang
      * ke vendor tiap diputar; bila gagal, dipakai tautan tersimpan.
      */

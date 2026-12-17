@@ -11,7 +11,7 @@
   const items = ref([])
   const branches = ref([])
   const dlg = ref(false)
-  const form = ref({ label: '', branch_id: null, days: 7 })
+  const form = ref({ label: '', branch_id: null, days: 7, camera: false })
   const busy = ref(false)
   const err = ref('')
   const created = ref(null)
@@ -19,7 +19,10 @@
   const logs = ref({ show: false, rows: [] })
 
   const branchItems = computed(() => [{ id: null, name: t('lg.allBranches') }, ...branches.value])
-  const dayItems = [1, 7, 30]
+  const dayItems = computed(() => (form.value.camera ? [1] : [1, 7, 30]))
+  function onCamera (v) {
+    if (v) form.value.days = 1
+  }
   const statusColor = { active: 'success', expired: 'grey', revoked: 'error' }
 
   async function load () {
@@ -27,7 +30,7 @@
   }
 
   function openCreate () {
-    form.value = { label: '', branch_id: null, days: 7 }
+    form.value = { label: '', branch_id: null, days: 7, camera: false }
     err.value = ''
     created.value = null
     dlg.value = true
@@ -92,7 +95,15 @@
 
         <tr v-for="l in items" :key="l.id">
           <td>{{ l.label }}<div class="text-caption text-medium-emphasis">{{ l.created_by }}</div></td>
-          <td>{{ l.branch || t('lg.allBranches') }}</td>
+
+          <td>{{ l.branch || t('lg.allBranches') }}<v-chip
+            v-if="l.allow_camera"
+            class="ml-1"
+            color="error"
+            size="x-small"
+            variant="tonal"
+          >{{ t('share.camChip') }}</v-chip></td>
+
           <td><v-chip :color="statusColor[l.status]" size="small" variant="tonal">{{ t(`share.status.${l.status}`) }}</v-chip></td>
           <td>{{ formatDateTime(l.expires_at) }}</td>
           <td class="text-end">{{ l.open_count }}<div v-if="l.last_opened_at" class="text-caption text-medium-emphasis">{{ formatDateTime(l.last_opened_at) }}</div></td>
@@ -128,7 +139,31 @@
           />
 
           <v-select v-model="form.days" :items="dayItems" :label="t('share.validDays')" />
-          <v-alert density="compact" type="info" variant="tonal">{{ t('share.noCamera') }}</v-alert>
+
+          <v-switch
+            v-model="form.camera"
+            color="error"
+            density="compact"
+            hide-details
+            :label="t('share.allowCamera')"
+            @update:model-value="onCamera"
+          />
+
+          <v-alert
+            v-if="form.camera"
+            class="mt-2"
+            density="compact"
+            type="warning"
+            variant="tonal"
+          >{{ t('share.cameraWarn') }}</v-alert>
+
+          <v-alert
+            v-else
+            class="mt-2"
+            density="compact"
+            type="info"
+            variant="tonal"
+          >{{ t('share.noCamera') }}</v-alert>
         </v-card-text>
 
         <v-card-text v-else>
