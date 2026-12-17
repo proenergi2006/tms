@@ -1352,6 +1352,7 @@ export default {
   mcNotif: {
     title: 'Notifikasi McEasy', subtitle: 'Seluruh notifikasi alert dari API McEasy apa adanya. {total} kode alert, {mapped} di antaranya sudah masuk alert dan penilaian driver TMS.',
     from: 'Dari', to: 'Sampai', plate: 'Plat', code: 'Jenis alert', time: 'Waktu', alert: 'Alert', driver: 'Driver', value: 'Aktual / batas', location: 'Lokasi', media: 'Media', tms: 'Di TMS',
+    refresh: 'Muat ulang', kpiTotal: 'Notifikasi di rentang ini', kpiMapped: 'Masuk alert TMS', kpiUnmapped: 'Belum dipetakan', kpiMedia: 'Ada foto/video', kpiHint: 'Tiga kartu terakhir dihitung dari halaman yang sedang tampil.',
     mapped: 'Masuk alert', notMapped: 'Belum dipetakan', empty: 'Tidak ada notifikasi di rentang ini.', loadFailed: 'Notifikasi McEasy tidak bisa dimuat.',
   },
   tripHistory: {

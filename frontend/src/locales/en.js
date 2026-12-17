@@ -1352,6 +1352,7 @@ export default {
   mcNotif: {
     title: 'McEasy Notifications', subtitle: 'Every alert notification from the McEasy API as-is. {total} alert codes, {mapped} of them already feed TMS alerts and driver scoring.',
     from: 'From', to: 'To', plate: 'Plate', code: 'Alert type', time: 'Time', alert: 'Alert', driver: 'Driver', value: 'Actual / limit', location: 'Location', media: 'Media', tms: 'In TMS',
+    refresh: 'Refresh', kpiTotal: 'Notifications in range', kpiMapped: 'In TMS alerts', kpiUnmapped: 'Not mapped', kpiMedia: 'With photo/video', kpiHint: 'The last three cards are counted from the page currently shown.',
     mapped: 'In alerts', notMapped: 'Not mapped', empty: 'No notifications in this range.', loadFailed: 'Could not load McEasy notifications.',
   },
   tripHistory: {
