@@ -143,6 +143,8 @@
   function setupPlayback (points) {
     stopPlayback()
     pts = points.map(p => ({ ...p, t: new Date(p.time).getTime() })).filter(p => !Number.isNaN(p.t))
+    // Cadangan: bila stempel waktu titik kosong/sama semua, putar menurut urutan titik.
+    if (pts.length > 1 && pts.at(-1).t - pts[0].t <= 0) pts = pts.map((p, i) => ({ ...p, t: i * 1000 }))
     progress.value = 0
     now.value = null
     if (pts.length < 2) return
