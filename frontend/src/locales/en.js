@@ -1359,6 +1359,7 @@ export default {
     title: 'Trip History', subtitle: 'Unit route from McEasy GPS. Choose a unit and a time range (maximum 48 hours).',
     unit: 'Unit', start: 'Start', end: 'End', show: 'Show route',
     distance: 'Distance', duration: 'Duration', maxSpeed: 'Max speed', time: 'Time', kmh: 'km/h', hourShort: 'h', minShort: 'm',
+    play: 'Play', pause: 'Pause', restart: 'Restart', follow: 'Follow truck',
     started: 'Start', finished: 'End', legendStop: 'Stopped',
     unavailable: 'Trip history cannot be retrieved from McEasy right now.', noPoints: 'There is no position data for this unit in that time range.', loadFailed: 'Trip history could not be loaded.',
   },

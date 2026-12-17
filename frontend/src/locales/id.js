@@ -1359,6 +1359,7 @@ export default {
     title: 'Riwayat Perjalanan', subtitle: 'Jalur unit dari GPS McEasy. Pilih unit dan rentang waktu (maksimal 48 jam).',
     unit: 'Unit', start: 'Mulai', end: 'Selesai', show: 'Tampilkan jalur',
     distance: 'Jarak', duration: 'Durasi', maxSpeed: 'Kecepatan maks', time: 'Waktu', kmh: 'km/j', hourShort: 'j', minShort: 'm',
+    play: 'Putar', pause: 'Jeda', restart: 'Ulang dari awal', follow: 'Ikuti truk',
     started: 'Mulai', finished: 'Selesai', legendStop: 'Berhenti',
     unavailable: 'Riwayat perjalanan tidak bisa diambil dari McEasy saat ini.', noPoints: 'Tidak ada data posisi unit ini di rentang waktu tersebut.', loadFailed: 'Riwayat perjalanan tidak bisa dimuat.',
   },
