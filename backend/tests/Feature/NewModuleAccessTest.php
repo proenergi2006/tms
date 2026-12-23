@@ -59,4 +59,40 @@ class NewModuleAccessTest extends TestCase
 
         $this->assertSame([$it->id], Notification::pluck('user_id')->all());
     }
+
+    private function foAt(string $code): User
+    {
+        $role = Role::firstOrCreate(['name' => 'fleet_operations']);
+        $this->seed(RolePermissionSeeder::class);
+        $branch = \App\Modules\MasterData\Models\Branch::firstOrCreate(['code' => $code], ['name' => $code]);
+
+        return User::factory()->create(['role_id' => $role->id, 'branch_id' => $branch->id]);
+    }
+
+    public function test_pilot_opens_only_shipment_for_fleet_operations_in_samarinda(): void
+    {
+        config(['features.new_modules_it_only' => true, 'features.pilot_shipment' => ['fleet_operations@SMD']]);
+        $smd = $this->foAt('SMD');
+        $jkt = $this->foAt('JKT');
+
+        $this->assertTrue($smd->hasPermission('shipment.view'));
+        $this->assertContains('shipment.view', $smd->permissionNames());
+        // izin modul baru lain tetap tertutup
+        $this->assertFalse($smd->hasPermission('dashboard.view'));
+        $this->assertFalse($smd->hasPermission('camera.live'));
+        $this->assertFalse($smd->hasPermission('monitoring.manage'));
+        // cabang lain tidak ikut
+        $this->assertFalse($jkt->hasPermission('shipment.view'));
+
+        $this->assertNotSame(403, $this->actingAs($smd)->getJson('/api/v1/shipments')->status());
+        $this->actingAs($jkt)->getJson('/api/v1/shipments')->assertForbidden();
+        $this->actingAs($smd)->getJson('/api/v1/reports/sla')->assertForbidden();
+    }
+
+    public function test_pilot_can_be_closed_by_emptying_the_list(): void
+    {
+        config(['features.new_modules_it_only' => true, 'features.pilot_shipment' => []]);
+
+        $this->assertFalse($this->foAt('SMD')->hasPermission('shipment.view'));
+    }
 }

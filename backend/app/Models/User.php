@@ -93,7 +93,7 @@ class User extends Authenticatable
     public function hasPermission(string $permission): bool
     {
         if (NewModuleAccess::restricted() && in_array($permission, NewModuleAccess::PERMISSIONS, true)) {
-            return in_array($this->role?->name, NewModuleAccess::IT_ROLES, true);
+            return in_array($this->role?->name, NewModuleAccess::IT_ROLES, true) || NewModuleAccess::pilotAllows($this, $permission);
         }
 
         if (! $this->relationLoaded('role') || ! $this->role?->relationLoaded('permissions')) {

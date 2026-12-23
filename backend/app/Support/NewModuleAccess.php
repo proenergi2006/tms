@@ -20,6 +20,19 @@ class NewModuleAccess
         'logistics-report.view', 'stock-history.view', 'notification.resolve',
     ];
 
+    /** Izin yang boleh dibuka lewat percontohan (config features.pilot_shipment). */
+    private const PILOT_PERMISSIONS = ['shipment.view'];
+
+    /** Role + cabang yang masuk percontohan, mis. fleet_operations di cabang SMD. */
+    public static function pilotAllows(\App\Models\User $user, string $permission): bool
+    {
+        if (! in_array($permission, self::PILOT_PERMISSIONS, true) || $user->branch_id === null) {
+            return false;
+        }
+
+        return in_array(($user->role?->name ?? '').'@'.($user->branch?->code ?? ''), (array) config('features.pilot_shipment'), true);
+    }
+
     public static function restricted(): bool
     {
         return (bool) config('features.new_modules_it_only');
