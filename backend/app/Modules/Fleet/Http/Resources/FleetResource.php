@@ -52,6 +52,8 @@ class FleetResource extends JsonResource
             'last_service_odometer' => $this->last_service_odometer,
             'last_service_engine_hours' => $this->last_service_engine_hours,
             'current_odometer' => $this->currentOdometer(),
+            'telemetry_odometer' => $this->latestTelemetryOdometer()?->odometer_km,
+            'telemetry_odometer_date' => $this->latestTelemetryOdometer()?->reading_date?->toDateString(),
             'current_engine_hours' => $this->currentEngineHours(),
             'service_due' => $this->isServiceDue(),
             'service_due_reasons' => $this->serviceDueReasons(),

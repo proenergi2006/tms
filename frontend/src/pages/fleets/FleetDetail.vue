@@ -533,6 +533,10 @@
           <v-col cols="6" md="3">
             <strong>{{ t('fleets.currentOdometer') }}</strong>
             <div>{{ fleet.current_odometer ?? '-' }}</div>
+
+            <div v-if="fleet.telemetry_odometer != null" class="text-caption text-medium-emphasis">
+              {{ t('fleets.telemetryOdometer') }}: {{ Math.round(fleet.telemetry_odometer).toLocaleString() }} km ({{ fleet.telemetry_odometer_date }})
+            </div>
           </v-col>
 
           <v-col cols="6" md="3">

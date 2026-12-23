@@ -10,5 +10,5 @@ class VehicleState extends Model
 
     protected $guarded = [];
 
-    protected $casts = ['last_position_at' => 'datetime', 'stopped_since' => 'datetime', 'idle_since' => 'datetime', 'driving_since' => 'datetime', 'ignition' => 'boolean'];
+    protected $casts = ['device_info_at' => 'datetime', 'last_position_at' => 'datetime', 'stopped_since' => 'datetime', 'idle_since' => 'datetime', 'driving_since' => 'datetime', 'ignition' => 'boolean'];
 }

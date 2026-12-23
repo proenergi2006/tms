@@ -492,7 +492,9 @@ class DashboardService
             $lat = $s?->latitude ?? ($phone['latitude'] ?? null);
             $lng = $s?->longitude ?? ($phone['longitude'] ?? null);
             if ($lat !== null && $lng !== null) {
-                $units[] = ['plate' => $f->plate_number, 'lat' => (float) $lat, 'lng' => (float) $lng, 'phase' => $key, 'driver' => $p['driver']['nama'] ?? null, 'speed' => $s?->speed_kmh ?? ($phone['current_speed_kmh'] ?? null), 'source' => $s ? 'gps' : 'driver'];
+                $units[] = ['plate' => $f->plate_number, 'lat' => (float) $lat, 'lng' => (float) $lng, 'phase' => $key, 'driver' => $p['driver']['nama'] ?? null, 'speed' => $s?->speed_kmh ?? ($phone['current_speed_kmh'] ?? null), 'source' => $s ? 'gps' : 'driver',
+                    'fuel_l' => $s?->fuel_level_liters !== null ? round((float) $s->fuel_level_liters, 1) : null, 'fuel_cap' => $s?->fuel_capacity_liters !== null ? (float) $s->fuel_capacity_liters : null,
+                    'dev_battery' => $s?->device_battery, 'dev_signal' => $s?->device_signal];
             }
         }
 

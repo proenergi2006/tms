@@ -560,6 +560,7 @@ export default {
     serviceIntervalMonths: 'Interval Servis (Bulan)',
     notConfigured: 'Belum diatur',
     currentOdometer: 'Odometer Terkini',
+    telemetryOdometer: 'Odometer telematika (McEasy)',
     currentEngineHours: 'Jam Operasi Terkini',
     engineHours: 'Jam Operasi',
     itemsReplaced: 'Item Diganti',
@@ -601,7 +602,7 @@ export default {
     allowCamera: 'Izinkan kamera jalan (live)', cameraWarn: 'Alamat kamera McEasy memuat token yang terlihat oleh pemegang tautan. Hanya kamera jalan (bukan kamera pengemudi), maksimal 3 unit bersamaan, berlaku maksimal 1 hari. Bagikan hanya ke orang yang dipercaya.', camChip: 'kamera',
     status: { active: 'Aktif', expired: 'Kedaluwarsa', revoked: 'Dicabut' }, act: { camera: 'Membuka kamera', unlock: 'Berhasil masuk', wrong_pin: 'PIN salah', locked: 'Ditolak (terkunci)', busy: 'Ditolak (dipakai perangkat lain)' },
   },
-  unitMap: { search: 'Cari plat atau driver', none: 'Unit tidak ditemukan' },
+  unitMap: { search: 'Cari plat atau driver', none: 'Unit tidak ditemukan', fuel: 'BBM', device: 'Perangkat', signal: 'sinyal', battery: 'baterai', deviceHint: 'Skala dari McEasy' },
   lg: {
     summary: {
       button: 'Salin ringkasan harian', copied: 'Ringkasan harian disalin.', failed: 'Gagal menyalin ringkasan.',

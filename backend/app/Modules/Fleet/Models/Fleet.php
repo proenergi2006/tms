@@ -63,9 +63,31 @@ class Fleet extends Model
      * manapun untuk armada ini selesai (WorkOrderCompletionService), sama
      * seperti last_inspection_at.
      */
+    public function odometerReadings(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(FleetOdometerReading::class);
+    }
+
+    /** Pembacaan odometer telematika terbaru (McEasy), terpisah dari isian manual. */
+    public function latestTelemetryOdometer(): ?FleetOdometerReading
+    {
+        return $this->odometerReadings()->orderByDesc('reading_date')->first();
+    }
+
+    /**
+     * Odometer terkini untuk jadwal servis. Bawaan: isian manual di log BBM; odometer telematika hanya mengisi
+     * bila belum ada isian manual. Dengan config telematics.odometer_source = 'telemetry', telematika diutamakan.
+     */
     public function currentOdometer(): ?int
     {
-        return $this->fuelLogs()->whereNotNull('odometer')->orderByDesc('log_date')->orderByDesc('id')->value('odometer');
+        $manual = $this->fuelLogs()->whereNotNull('odometer')->orderByDesc('log_date')->orderByDesc('id')->value('odometer');
+        $telemetry = $this->latestTelemetryOdometer()?->odometer_km;
+
+        if (config('telematics.odometer_source') === 'telemetry' && $telemetry !== null) {
+            return (int) round($telemetry);
+        }
+
+        return $manual ?? ($telemetry !== null ? (int) round($telemetry) : null);
     }
 
     public function currentEngineHours(): ?int

@@ -200,6 +200,7 @@ class McEasyProvider extends CanonicalProvider
 
         $wanted = array_flip($this->plates());
         $latest = [];
+        $extra = [];
         foreach ((array) $response->json('data') as $row) {
             if (! is_array($row)) {
                 continue;
@@ -229,9 +230,49 @@ class McEasyProvider extends CanonicalProvider
                 'heading' => $heading !== null ? (int) $heading : null,
                 'ignition' => isset($row['engineOn']) ? (bool) $row['engineOn'] : null,
             ], fn ($v) => $v !== null);
+            $extra[$plate] = $this->sensorItems($plate, $row, $at);
         }
 
-        return array_values($latest);
+        return array_merge(array_values($latest), ...array_values($extra));
+    }
+
+    /**
+     * Level BBM dari sensor tangki dan kondisi perangkat (baterai, sinyal) dari satu baris status kendaraan.
+     * Field yang tidak dikirim McEasy dilewati. Satuan BBM diatur config fuel_unit (liter atau percent).
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<int, array<string, mixed>>
+     */
+    private function sensorItems(string $plate, array $row, Carbon $at): array
+    {
+        $time = $at->copy()->setTimezone(config('app.timezone'))->toIso8601String();
+        $key = substr(sha1("{$plate}|".($row['lastPacket'] ?? '')), 0, 24);
+        $items = [];
+
+        $capacity = $this->num($row['fuelCapacity'] ?? null);
+        $raw = $this->num($row['fuelFiltered'] ?? null);
+        if ($raw === null && is_array($row['fuel'] ?? null) && $row['fuel'] !== []) {
+            $raw = $this->num(end($row['fuel']));
+        }
+        if ($raw !== null && $raw >= 0) {
+            $liters = ($this->config['fuel_unit'] ?? 'liter') === 'percent' ? ($capacity !== null ? $raw / 100 * $capacity : null) : $raw;
+            // Nilai di atas kapasitas tangki = sensor atau satuan tidak masuk akal; jangan dipakai.
+            if ($liters !== null && ($capacity === null || $capacity <= 0 || $liters <= $capacity * 1.2)) {
+                $items[] = ['kind' => 'fuel', 'id' => 'mcf-'.$key, 'plate' => $plate, 'time' => $time, 'level_liters' => round($liters, 2)];
+            }
+        }
+
+        $battery = $this->num($row['battery'] ?? null);
+        $signal = $this->num($row['signalStrength'] ?? null);
+        if ($battery !== null || $signal !== null || $capacity !== null) {
+            $items[] = array_filter([
+                'kind' => 'device_info', 'id' => 'mcd-'.$key, 'plate' => $plate, 'time' => $time,
+                'battery' => $battery !== null ? (int) $battery : null, 'signal' => $signal !== null ? (int) $signal : null,
+                'fuel_capacity' => $capacity !== null && $capacity > 0 ? $capacity : null,
+            ], fn ($v) => $v !== null);
+        }
+
+        return $items;
     }
 
     /**

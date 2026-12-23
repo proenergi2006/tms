@@ -52,10 +52,24 @@
       L.circle([g.latitude, g.longitude], { radius: g.radius_m, color: '#607D8B', weight: 1, dashArray: '4 4', fillOpacity: 0.06 }).bindTooltip(g.name).addTo(layer)
     }
     drawMcEasyGeofences(layer, props.fetchMceasy ? mcFences.value : props.mceasyFences)
+    const sensorLines = u => {
+      const lines = []
+      if (u.fuel_l != null) {
+        const pct = u.fuel_cap ? ` (${Math.round(u.fuel_l / u.fuel_cap * 100)}%)` : ''
+        lines.push(`${t('unitMap.fuel')}: ${Math.round(u.fuel_l)} L${pct}`)
+      }
+      if (u.dev_signal != null || u.dev_battery != null) {
+        const parts = []
+        if (u.dev_signal != null) parts.push(`${t('unitMap.signal')} ${u.dev_signal}`)
+        if (u.dev_battery != null) parts.push(`${t('unitMap.battery')} ${u.dev_battery}`)
+        lines.push(`${t('unitMap.device')}: ${parts.join(', ')}`)
+      }
+      return lines.map(l => `<br>${l}`).join('')
+    }
     for (const u of props.units) {
       const critical = alertPlates.has(u.plate)
       const marker = L.marker([u.lat, u.lng], { icon: vehicleIcon(PHASE_COLOR[u.phase], critical) })
-        .bindPopup(`<strong>${u.plate}</strong><br>${u.driver ?? ''}<br>${t(`lg.mon.phase.${u.phase}`)}${u.speed ? ` · ${Math.round(u.speed)} km/j` : ''}<br><span style="opacity:.6">${u.source === 'gps' ? 'GPS' : 'HP driver'}</span>`)
+        .bindPopup(`<strong>${u.plate}</strong><br>${u.driver ?? ''}<br>${t(`lg.mon.phase.${u.phase}`)}${u.speed ? ` · ${Math.round(u.speed)} km/j` : ''}${sensorLines(u)}<br><span style="opacity:.6">${u.source === 'gps' ? 'GPS' : 'HP driver'}</span>`)
         .addTo(layer)
       markers.set(u.plate, marker)
     }

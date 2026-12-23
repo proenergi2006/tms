@@ -560,6 +560,7 @@ export default {
     serviceIntervalMonths: 'Service Interval (Months)',
     notConfigured: 'Not configured',
     currentOdometer: 'Current Odometer',
+    telemetryOdometer: 'Telematics odometer (McEasy)',
     currentEngineHours: 'Current Engine Hours',
     engineHours: 'Engine Hours',
     itemsReplaced: 'Items Replaced',
@@ -601,7 +602,7 @@ export default {
     allowCamera: 'Allow road camera (live)', cameraWarn: 'The McEasy camera address contains a token visible to whoever holds the link. Road camera only (not the driver camera), at most 3 units at once, valid for 1 day at most. Share only with trusted people.', camChip: 'camera',
     status: { active: 'Active', expired: 'Expired', revoked: 'Revoked' }, act: { camera: 'Opened camera', unlock: 'Signed in', wrong_pin: 'Wrong PIN', locked: 'Rejected (locked)', busy: 'Rejected (in use on another device)' },
   },
-  unitMap: { search: 'Search plate or driver', none: 'Unit not found' },
+  unitMap: { search: 'Search plate or driver', none: 'Unit not found', fuel: 'Fuel', device: 'Device', signal: 'signal', battery: 'battery', deviceHint: 'Scale as reported by McEasy' },
   lg: {
     summary: {
       button: 'Copy daily summary', copied: 'Daily summary copied.', failed: 'Could not copy the summary.',

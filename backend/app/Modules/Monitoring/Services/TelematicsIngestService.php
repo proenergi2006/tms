@@ -81,6 +81,7 @@ class TelematicsIngestService
         match ($kind) {
             'position' => $this->states->applyPosition($plate, $time, (float) $i['lat'], (float) $i['lng'], isset($i['speed']) ? (float) $i['speed'] : null, $i['ignition'] ?? null, isset($i['driver_id']) ? (int) $i['driver_id'] : null, $i['heading'] ?? null),
             'fuel' => $this->states->applyFuel($plate, $time, isset($i['level_liters']) ? (float) $i['level_liters'] : null, $i['rpm'] ?? null, isset($i['odometer_km']) ? (float) $i['odometer_km'] : null, isset($i['engine_hours']) ? (float) $i['engine_hours'] : null),
+            'device_info' => $this->states->applyDeviceInfo($plate, $time, isset($i['battery']) ? (int) $i['battery'] : null, isset($i['signal']) ? (int) $i['signal'] : null, isset($i['fuel_capacity']) ? (float) $i['fuel_capacity'] : null),
             'trip' => $this->trip($plate, $i),
             'session' => $this->session($plate, $i, $time),
             'health' => $this->health($plate, $i, $time),

@@ -41,8 +41,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // (Bahasa Indonesia, lihat AuthController/RoleController dst).
         $exceptions->render(function (ThrottleRequestsException $e, Request $request) {
             if ($request->is('api/*')) {
+                // Pesan disesuaikan dengan jalurnya: tidak semua 429 berasal dari login.
+                $what = match (true) {
+                    $request->is('api/v1/auth/*') => 'percobaan login',
+                    $request->is('api/v1/public/share/*') => 'percobaan membuka tautan berbagi',
+                    default => 'permintaan',
+                };
+                $wait = (int) ($e->getHeaders()['Retry-After'] ?? 0);
+
                 return response()->json([
-                    'message' => 'Terlalu banyak percobaan login. Coba lagi dalam beberapa saat.',
+                    'message' => "Terlalu banyak {$what}. Coba lagi ".($wait > 0 ? "dalam {$wait} detik." : 'dalam beberapa saat.'),
                 ], 429, $e->getHeaders());
             }
         });

@@ -45,6 +45,8 @@ Schedule::command('driver-scoring:sync')->hourly();
 Schedule::command('monitoring:evaluate')->everyFiveMinutes();
 Schedule::command('telematics:pull')->everyFiveMinutes();
 Schedule::command('telematics:pull --minutes=1440')->dailyAt('02:00');
+// Odometer harian McEasy: nilai kemarin sudah final. Jalan sebelum pengecekan servis (07:20).
+Schedule::command('telematics:pull-odometer')->dailyAt('03:00');
 
 Schedule::command('pod:check-behavior-alerts')->everyThirtyMinutes();
 

@@ -37,6 +37,9 @@ return [
             'plates' => env('TELEMATICS_MCEASY_PLATES'),
             // Standar konsumsi (km/L) dan harga BBM (Rp/L) untuk rangkuman — BBM = jarak ÷ standar, sama seperti dashboard McEasy.
             'fuel_kml' => (float) (env('TELEMATICS_MCEASY_FUEL_KML') ?: 3),
+            // Satuan field fuelFiltered di /vehicles/statuses: 'liter' (bawaan) atau 'percent' (dikonversi pakai fuelCapacity).
+            // Belum dikonfirmasi McEasy, jadi bisa diubah tanpa mengubah kode.
+            'fuel_unit' => env('TELEMATICS_MCEASY_FUEL_UNIT', 'liter'),
             'fuel_price' => (float) (env('TELEMATICS_MCEASY_FUEL_PRICE') ?: 6800),
             // IMEI kamera per unit untuk live view: "PLAT=IMEI", dipisah koma.
             'cameras' => env('TELEMATICS_MCEASY_CAMERAS'),
@@ -74,6 +77,10 @@ return [
     'default_drivers' => env('TELEMATICS_DEFAULT_DRIVERS'),
 
     // true = peta monitoring memakai lokasi HP driver (PWA) untuk unit yang tidak punya data GPS.
+    // Sumber odometer untuk jadwal servis: 'manual' (isian di log BBM; telematika hanya dipakai bila belum ada isian manual)
+    // atau 'telemetry' (odometer harian McEasy). Ganti ke 'telemetry' setelah nilainya dicocokkan dengan dasbor truk.
+    'odometer_source' => env('TMS_ODOMETER_SOURCE', 'manual'),
+
     'map_phone_location' => (bool) env('TMS_MAP_PHONE_LOCATION', false),
 
     // Stream contoh publik, HANYA dipakai saat mode simulasi menyala dan vendor belum terhubung.

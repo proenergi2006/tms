@@ -114,6 +114,17 @@ class VehicleStateService
         }
     }
 
+    public function applyDeviceInfo(string $plate, Carbon $at, ?int $battery, ?int $signal, ?float $capacity): void
+    {
+        $state = VehicleState::query()->firstOrNew(['plate' => $plate]);
+        if ($state->device_info_at !== null && $at->lt($state->device_info_at)) {
+            return; // data lama jangan menimpa yang lebih baru
+        }
+        $state->forceFill(array_filter([
+            'device_battery' => $battery, 'device_signal' => $signal, 'fuel_capacity_liters' => $capacity, 'device_info_at' => $at,
+        ], fn ($v) => $v !== null))->save();
+    }
+
     public function applyFuel(string $plate, Carbon $at, ?float $level, ?int $rpm, ?float $odometer, ?float $engineHours): void
     {
         FuelReading::query()->create(['plate' => $plate, 'recorded_at' => $at, 'level_liters' => $level, 'rpm' => $rpm, 'odometer_km' => $odometer, 'engine_hours' => $engineHours]);
@@ -146,6 +157,18 @@ class VehicleStateService
                 'syop_driver_id' => $who['driver_id'], 'driver_name' => $who['driver_name'], 'id_dsd' => $who['id_dsd'],
                 'detail' => ['turun_liter' => round($drop, 1), 'dalam_menit' => $previous->recorded_at->diffInMinutes($at)],
                 'dedupe_key' => "fueldrop:{$plate}:{$at->timestamp}",
+            ]);
+        }
+
+        // Kenaikan mendadak di luar lokasi resmi: pengisian yang tidak tercatat atau pengisian dari sumber lain.
+        if (-$drop >= $t['fuel_drop_liters'] && ! $this->geofences->isOfficial($geo)) {
+            $who = $this->attribution->resolve($plate, $at);
+            $this->alerts->raise([
+                'type' => 'fuel_rise', 'severity' => 'medium', 'plate' => $plate, 'occurred_at' => $at, 'source' => 'vendor',
+                'title' => 'Kenaikan level BBM di luar lokasi resmi', 'latitude' => $state->latitude, 'longitude' => $state->longitude,
+                'syop_driver_id' => $who['driver_id'], 'driver_name' => $who['driver_name'], 'id_dsd' => $who['id_dsd'],
+                'detail' => ['naik_liter' => round(-$drop, 1), 'dalam_menit' => $previous->recorded_at->diffInMinutes($at)],
+                'dedupe_key' => "fuelrise:{$plate}:{$at->timestamp}",
             ]);
         }
     }
