@@ -255,7 +255,7 @@ class McEasyProvider extends CanonicalProvider
             $raw = $this->num(end($row['fuel']));
         }
         if ($raw !== null && $raw >= 0) {
-            $liters = ($this->config['fuel_unit'] ?? 'liter') === 'percent' ? ($capacity !== null ? $raw / 100 * $capacity : null) : $raw;
+            $liters = ($this->config['fuel_unit'] ?? 'percent') === 'percent' ? ($capacity !== null ? $raw / 100 * $capacity : null) : $raw;
             // Nilai di atas kapasitas tangki = sensor atau satuan tidak masuk akal; jangan dipakai.
             if ($liters !== null && ($capacity === null || $capacity <= 0 || $liters <= $capacity * 1.2)) {
                 $items[] = ['kind' => 'fuel', 'id' => 'mcf-'.$key, 'plate' => $plate, 'time' => $time, 'level_liters' => round($liters, 2)];

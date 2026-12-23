@@ -52,7 +52,7 @@ class TelemetrySensorsTest extends TestCase
         $this->artisan('telematics:pull mceasy')->assertSuccessful(); // idempoten
 
         $state = VehicleState::where('plate', 'B 1 TES')->first();
-        $this->assertEquals(44.32, (float) $state->fuel_level_liters);
+        $this->assertEquals(139.61, round((float) $state->fuel_level_liters, 2)); // 44,32% x 315 L, sama dengan tampilan McEasy
         $this->assertEquals(315, (float) $state->fuel_capacity_liters);
         $this->assertSame(5, $state->device_battery);
         $this->assertSame(4, $state->device_signal);
@@ -62,7 +62,6 @@ class TelemetrySensorsTest extends TestCase
     public function test_fuel_percent_unit_is_converted_and_absurd_values_are_ignored(): void
     {
         $this->config();
-        config(['telematics.vendors.mceasy.fuel_unit' => 'percent']);
         $this->fleet();
         Http::fake([
             '*/vehicles/statuses' => Http::response(['data' => [$this->statusRow(['fuelFiltered' => 40])]]),

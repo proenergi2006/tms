@@ -37,9 +37,9 @@ return [
             'plates' => env('TELEMATICS_MCEASY_PLATES'),
             // Standar konsumsi (km/L) dan harga BBM (Rp/L) untuk rangkuman — BBM = jarak ÷ standar, sama seperti dashboard McEasy.
             'fuel_kml' => (float) (env('TELEMATICS_MCEASY_FUEL_KML') ?: 3),
-            // Satuan field fuelFiltered di /vehicles/statuses: 'liter' (bawaan) atau 'percent' (dikonversi pakai fuelCapacity).
-            // Belum dikonfirmasi McEasy, jadi bisa diubah tanpa mengubah kode.
-            'fuel_unit' => env('TELEMATICS_MCEASY_FUEL_UNIT', 'liter'),
+            // Satuan field fuelFiltered di /vehicles/statuses: 'percent' (bawaan, dikonversi pakai fuelCapacity) atau 'liter'.
+            // Terbukti dari tampilan McEasy: 44,32 dari kapasitas 315 L = 139,608 L.
+            'fuel_unit' => env('TELEMATICS_MCEASY_FUEL_UNIT', 'percent'),
             'fuel_price' => (float) (env('TELEMATICS_MCEASY_FUEL_PRICE') ?: 6800),
             // IMEI kamera per unit untuk live view: "PLAT=IMEI", dipisah koma.
             'cameras' => env('TELEMATICS_MCEASY_CAMERAS'),
